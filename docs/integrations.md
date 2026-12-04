@@ -133,6 +133,30 @@ public class ItemController {
 
 本库默认分页插件固定为 MySQL 方言。其他数据库应提供自己的 MybatisPlusInterceptor Bean，并加入合适的分页插件；一旦提供业务拦截器，本库不会再自动补装分页插件。
 
+### 批量写
+
+Mapper 改为继承 `BatchMapper<T>` 即可获得三个批量方法，其余 Mapper 不受影响：
+
+```java
+package example;
+
+import com.iminling.core.config.mybatis.BatchMapper;
+
+public interface ItemMapper extends BatchMapper<ItemEntity> {}
+```
+
+| 方法 | SQL | 说明 |
+| --- | --- | --- |
+| `insertBatch(List<T>)` | 单条 `INSERT ... VALUES (...), (...)` | 写入全部字段，自增主键回填 |
+| `upsertBatch(List<T>)` | `INSERT ... ON DUPLICATE KEY UPDATE col=VALUES(col)` | 主键或唯一键冲突时更新非主键字段；`FieldFill.INSERT` 的字段（如创建人、创建时间）不更新。仅 MySQL 兼容数据库 |
+| `alwaysUpdateSomeColumnById(T)` | `UPDATE ... SET 全部字段 WHERE id=?` | null 值也会写入 |
+
+- 传入空列表会生成非法 SQL，调用方需先判断；单次条数受数据库 `max_allowed_packet` 等限制，大批量数据应分批调用。
+- 批量 INSERT 写入全部字段，未赋值的字段写入 null 而不是使用列默认值。
+- MySQL 8.0.20 起 `VALUES()` 函数标记为弃用但仍可用。
+- 这些方法由本库注册的 `BatchSqlInjector` 注入；业务自己提供 `ISqlInjector` Bean 时本库退让，需要继承 `BatchSqlInjector` 才能保留这些方法。
+- 默认语句超时使用 MyBatis 原生配置 `mybatis-plus.configuration.default-statement-timeout`（秒），事务超时由 MyBatis-Spring 自动应用；连接池指标的公共标签使用 Spring Boot 的 `management.metrics.tags.*`。本库不再另行封装。
+
 ### Map 键转换、SQL 日志与 XML 热加载
 
 - Map 结果包装器在 `useCamelCaseMapping` 为 true 时，将下划线键名转换为驼峰。该条件取决于 MyBatis 的映射设置，不能仅凭注册了包装器就认为所有 Map 键都会转换。

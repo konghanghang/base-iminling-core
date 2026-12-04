@@ -4,6 +4,7 @@ import com.baomidou.mybatisplus.annotation.DbType;
 import com.baomidou.mybatisplus.autoconfigure.ConfigurationCustomizer;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusAutoConfiguration;
 import com.baomidou.mybatisplus.autoconfigure.MybatisPlusProperties;
+import com.baomidou.mybatisplus.core.injector.ISqlInjector;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
 
@@ -33,6 +34,12 @@ public class CustomizeMybatisConfig {
     @ConditionalOnMissingBean(com.baomidou.mybatisplus.core.handlers.MetaObjectHandler.class)
     public CustomizeMetaObjectHandler customizeMetaObjectHandler() {
         return new CustomizeMetaObjectHandler();
+    }
+
+    @Bean
+    @ConditionalOnMissingBean(ISqlInjector.class)
+    public BatchSqlInjector batchSqlInjector() {
+        return new BatchSqlInjector();
     }
 
     @Bean
