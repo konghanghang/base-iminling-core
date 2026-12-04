@@ -1,2 +1,3 @@
 com.iminling.script.autoconfigure.ScriptSourceAutoConfiguration
 com.iminling.script.autoconfigure.ScriptAutoConfiguration
+com.iminling.script.web.ScriptApiAutoConfiguration

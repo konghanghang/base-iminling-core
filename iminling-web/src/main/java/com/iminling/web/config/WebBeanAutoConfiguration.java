@@ -9,6 +9,7 @@ import com.iminling.web.config.filter.*;
 import com.iminling.web.config.rest.*;
 import com.iminling.web.config.value.GlobalReturnValueHandler;
 import com.iminling.web.context.ContextPropagationInterceptor;
+import com.iminling.web.internal.InternalCallInterceptor;
 import com.iminling.web.log.RequestLogPolicy;
 import com.iminling.web.log.RequestLogProperties;
 import com.iminling.web.notice.ErrorNotifier;
@@ -143,9 +144,11 @@ public class WebBeanAutoConfiguration {
     public RestTemplate restTemplate(
             JsonMapper mapper,
             HttpTimeoutMatcher timeoutMatcher,
-            ObjectProvider<ContextPropagationInterceptor> contextInterceptor) {
+            ObjectProvider<ContextPropagationInterceptor> contextInterceptor,
+            ObjectProvider<InternalCallInterceptor> internalInterceptor) {
         var builder = OkHttpUtils.okHttpClientBuilder();
         contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
+        internalInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         var template = new EnhanceRestTemplate(builder.build(), timeoutMatcher);
         template.setErrorHandler(new RestTemplateErrorHandler());
         var converters = template.getMessageConverters();

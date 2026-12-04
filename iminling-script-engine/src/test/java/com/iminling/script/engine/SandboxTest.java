@@ -18,8 +18,8 @@ class SandboxTest {
     private final List<String> failures = new ArrayList<>();
     private final ScriptCompiler compiler =
             new ScriptCompiler(100, (point, artifact, error) -> failures.add(artifact.getName()));
-    private final PointDefinition strict = new PointDefinition(TestPoints.Strict.class);
-    private final PointDefinition lenient = new PointDefinition(TestPoints.Lenient.class);
+    private final PointDefinition strict = new PointDefinition(TestPoints.Strict.class, new PointOptions());
+    private final PointDefinition lenient = new PointDefinition(TestPoints.Lenient.class, new PointOptions());
 
     private Object run(String source) throws Throwable {
         var script = compiler.compile(strict, new ScriptArtifact("s", "1", source));
@@ -191,7 +191,7 @@ class SandboxTest {
 
     @Test
     void lenientPointMayUseCommonMethodNames() throws Throwable {
-        var point = new PointDefinition(TestPoints.Executable.class);
+        var point = new PointDefinition(TestPoints.Executable.class, new PointOptions());
         String source =
                 "import com.iminling.script.TestPoints.Executable\n"
                         + "class S implements Executable { Object execute(Object input) { input ? execute(null) : print() }\n"

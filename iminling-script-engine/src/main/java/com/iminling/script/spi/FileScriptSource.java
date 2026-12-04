@@ -3,6 +3,7 @@ package com.iminling.script.spi;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +19,7 @@ import java.util.stream.Collectors;
  *   <li>绑定：{@code bindings/<扩展点>/<维度>=<值>,<维度>=<值>.properties}，没有维度时为 {@code default.properties}
  * </ul>
  *
- * 绑定文件的键为 artifact、version、params、secrets 和 hosts，后两项用逗号分隔。
+ * 范围值按 URL 编码，例如 {@code POST /v1/task} 写作 {@code POST+%2Fv1%2Ftask}。绑定文件的键为 artifact、version、params、secrets 和 hosts，后两项用逗号分隔。
  */
 public final class FileScriptSource implements ArtifactSource, BindingSource {
     private static final Pattern SEGMENT = Pattern.compile("[A-Za-z0-9_-][A-Za-z0-9._-]*");
@@ -56,14 +57,13 @@ public final class FileScriptSource implements ArtifactSource, BindingSource {
 
     @Override
     public ScriptBinding find(String point, Map<String, String> scope) throws IOException {
-        // 范围值来自业务数据，含特殊字符时视为没有绑定，避免拼出目录之外的路径
-        if (!isSafe(point) || !scope.values().stream().allMatch(FileScriptSource::isSafe))
-            return null;
+        if (!isSafe(point)) return null;
         String name =
                 scope.isEmpty()
                         ? "default"
                         : scope.entrySet().stream()
-                                .map(entry -> entry.getKey() + "=" + entry.getValue())
+                                // 范围值来自业务数据，编码后不会拼出目录之外的路径
+                                .map(entry -> entry.getKey() + "=" + encode(entry.getValue()))
                                 .collect(Collectors.joining(","));
         String path = "bindings/" + point + "/" + name + ".properties";
         try (InputStream input = reader.open(path)) {
@@ -88,6 +88,10 @@ public final class FileScriptSource implements ArtifactSource, BindingSource {
     private static List<String> split(String text) {
         if (text == null) return List.of();
         return Arrays.stream(text.split(",")).map(String::trim).filter(s -> !s.isEmpty()).toList();
+    }
+
+    private static String encode(String value) {
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 
     private static boolean isSafe(String segment) {

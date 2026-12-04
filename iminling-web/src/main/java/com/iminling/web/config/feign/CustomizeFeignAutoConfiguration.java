@@ -6,6 +6,7 @@ import com.iminling.web.config.feign.decode.ResponseDecoder;
 import com.iminling.web.config.rest.HttpTimeoutMatcher;
 import com.iminling.web.config.rest.HttpTimeoutProperties;
 import com.iminling.web.context.ContextPropagationInterceptor;
+import com.iminling.web.internal.InternalCallInterceptor;
 
 import feign.Client;
 import feign.Feign;
@@ -46,9 +47,11 @@ public class CustomizeFeignAutoConfiguration {
             ObjectProvider<LoadBalancerFeignRequestTransformer> transformers,
             ObjectProvider<HttpTimeoutMatcher> timeoutMatchers,
             HttpTimeoutProperties timeoutProperties,
-            ObjectProvider<ContextPropagationInterceptor> contextInterceptor) {
+            ObjectProvider<ContextPropagationInterceptor> contextInterceptor,
+            ObjectProvider<InternalCallInterceptor> internalInterceptor) {
         var builder = OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false);
         contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
+        internalInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         Client delegate =
                 new CustomizeFeignClient(
                         builder.build(),

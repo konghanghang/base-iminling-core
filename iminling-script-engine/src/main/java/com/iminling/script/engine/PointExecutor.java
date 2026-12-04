@@ -13,17 +13,18 @@ import java.util.concurrent.atomic.AtomicInteger;
 /**
  * 单个扩展点独立的有界线程池，避免一个扩展点的脚本卡住时影响其他扩展点。
  *
- * <p>准入由信号量控制，许可数为线程数加队列长度；脚本未真正结束前不归还许可。
+ * <p>准入由信号量控制，许可数为线程数加队列长度；脚本未真正结束前不归还许可。声明隔离维度时，另按维度值限制占用。
  */
 final class PointExecutor {
     private final PointDefinition point;
     private final ThreadPoolExecutor pool;
     private final Semaphore permits;
+    private final ConcurrentMap<String, Integer> usage = new ConcurrentHashMap<>();
 
     PointExecutor(PointDefinition point) {
         this.point = point;
-        int threads = point.getSettings().maxConcurrency();
-        this.permits = new Semaphore(threads + point.getSettings().queueCapacity());
+        int threads = point.getMaxConcurrency();
+        this.permits = new Semaphore(threads + point.getQueueCapacity());
         AtomicInteger sequence = new AtomicInteger();
         this.pool =
                 new ThreadPoolExecutor(
@@ -48,16 +49,35 @@ final class PointExecutor {
     /**
      * 在截止时间前等待结果，超时后中断脚本线程。
      *
+     * @param key 隔离维度值，为 null 时只受总量限制
      * @throws ExecutionException 任务自身抛出的异常
      */
-    <T> T execute(Callable<T> callable, long deadline) throws ExecutionException {
-        if (!permits.tryAcquire()) throw rejected(null);
-        Task<T> task = new Task<>(withMdc(callable), permits);
+    <T> T execute(Callable<T> callable, String key, long deadline) throws ExecutionException {
+        if (key != null && !acquire(key))
+            throw new ScriptException(
+                    Reason.REJECTED,
+                    "扩展点 " + point.getName() + " 中 " + point.getSettings().isolateBy() + "=" + key
+                            + " 的调用超过占用上限 " + point.getMaxPerKey());
+        if (!permits.tryAcquire()) {
+            if (key != null) release(key);
+            throw rejected(null);
+        }
+        Task<T> task =
+                new Task<>(
+                        withMdc(callable),
+                        () -> {
+                            permits.release();
+                            if (key != null) release(key);
+                        });
         try {
             pool.execute(task);
         } catch (RejectedExecutionException error) {
             task.release();
             throw rejected(error);
+        } catch (Error error) {
+            // 系统线程耗尽时创建线程会抛出 OutOfMemoryError
+            task.release();
+            throw error;
         }
         try {
             return task.future.get(deadline - System.nanoTime(), TimeUnit.NANOSECONDS);
@@ -74,6 +94,24 @@ final class PointExecutor {
         } catch (CancellationException error) {
             throw new ScriptException(Reason.REJECTED, "脚本运行时已关闭", error);
         }
+    }
+
+    private boolean acquire(String key) {
+        boolean[] acquired = {false};
+        usage.compute(
+                key,
+                (name, count) -> {
+                    int current = count == null ? 0 : count;
+                    if (current >= point.getMaxPerKey()) return count;
+                    acquired[0] = true;
+                    return current + 1;
+                });
+        return acquired[0];
+    }
+
+    // 归零时移除，避免不活跃的维度值一直占用内存
+    private void release(String key) {
+        usage.computeIfPresent(key, (name, count) -> count == 1 ? null : count - 1);
     }
 
     private ScriptException rejected(Throwable cause) {
@@ -105,11 +143,11 @@ final class PointExecutor {
 
     private static final class Task<T> implements Runnable {
         private final AtomicBoolean released = new AtomicBoolean();
-        private final Semaphore permits;
+        private final Runnable onRelease;
         private final FutureTask<T> future;
 
-        private Task(Callable<T> callable, Semaphore permits) {
-            this.permits = permits;
+        private Task(Callable<T> callable, Runnable onRelease) {
+            this.onRelease = onRelease;
             // 在结果对调用方可见之前归还许可，串行调用不会被误拒
             this.future =
                     new FutureTask<>(
@@ -133,7 +171,7 @@ final class PointExecutor {
         }
 
         private void release() {
-            if (released.compareAndSet(false, true)) permits.release();
+            if (released.compareAndSet(false, true)) onRelease.run();
         }
     }
 }

@@ -34,6 +34,19 @@ public final class TestPoints {
         String run(String input);
     }
 
+    @ExtensionPoint(
+            name = "test.isolated",
+            scopes = {"api", "customer"},
+            isolateBy = "customer",
+            maxConcurrency = 1)
+    public interface Isolated {
+        String first(String input);
+
+        default String second(String input) {
+            return "default";
+        }
+    }
+
     @ExtensionPoint(name = "test.skip", timeout = "300ms", failure = FailurePolicy.SKIP)
     public interface Skipping {
         List<String> list();

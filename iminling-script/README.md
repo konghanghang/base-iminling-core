@@ -20,6 +20,16 @@
 - HTTP 默认不重试，`retry(n)` 只用于可重复执行的接口。
 - JSON 中的 Long 输出为字符串；对接方要求数字时，提供自己的 `ScriptJsonFactory` Bean。
 
+## 对外接口按客户定制
+
+`app.script.api.enabled=true` 开启，用法见[接入说明](../docs/integrations.md#对外接口按客户定制)。
+
+- **先升级所有调用方，再在服务端开启**。内部调用靠 `X-Internal-Call` 请求头识别，默认 RestTemplate 与 Feign Client 自动携带；自建的 HTTP 客户端和非 Java 服务需要自行添加，否则会被当作客户请求。
+- **内部请求头不能作为鉴权依据**，客户可以伪造；有网关时在入口删除外部传入的同名头。
+- **脚本返回 `verified` 前必须完成验签**。appKey 会出现在 URL 中，不是秘密。
+- 业务验签过滤器必须排在脚本过滤器之后，并判断 `ApiScriptRequests.isVerified(request)`；已验签的请求，客户身份只能取自 `ApiScriptRequests.customer(request)`。
+- 响应脚本失败时业务已经执行，创建类接口需要自行防重复提交。
+
 ## 沙箱限制
 
 - 沙箱只约束内部开发的误用，**不能用于运行不可信的脚本**。

@@ -28,6 +28,13 @@ public @interface ExtensionPoint {
 
     Sandbox sandbox() default Sandbox.STRICT;
 
+    /**
+     * 限制单个维度值占用的维度名称，例如按客户隔离；为空时不限制。
+     *
+     * <p>同一个值同时执行和排队的调用数不超过线程数乘以占用比例，比例默认 0.5，可在运行时配置中调整。
+     */
+    String isolateBy() default "";
+
     /** 同时执行的最大线程数。 */
     int maxConcurrency() default 16;
 

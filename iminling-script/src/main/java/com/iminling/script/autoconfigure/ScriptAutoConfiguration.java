@@ -2,6 +2,7 @@ package com.iminling.script.autoconfigure;
 
 import com.iminling.script.api.ExtensionPoint;
 import com.iminling.script.api.ScriptCrypto;
+import com.iminling.script.engine.PointOptions;
 import com.iminling.script.engine.ScriptRuntime;
 import com.iminling.script.spi.*;
 import com.iminling.web.context.ContextSnapshot;
@@ -72,6 +73,17 @@ public class ScriptAutoConfiguration {
                         .secrets(secrets)
                         .classCacheSize(properties.getClassCacheSize())
                         .bindingCacheSize(properties.getBindingCacheSize());
+        properties
+                .getPoints()
+                .forEach(
+                        (name, point) ->
+                                builder.pointOptions(
+                                        name,
+                                        new PointOptions()
+                                                .timeout(point.getTimeout())
+                                                .maxConcurrency(point.getMaxConcurrency())
+                                                .queueCapacity(point.getQueueCapacity())
+                                                .maxShare(point.getMaxShare())));
         cache.ifAvailable(builder::cache);
         wrapper.ifAvailable(builder::taskWrapper);
         listeners.orderedStream().forEach(builder::listener);

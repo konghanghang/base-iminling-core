@@ -27,6 +27,7 @@ public final class ScriptRuntime implements AutoCloseable {
     private final Map<Class<?>, Point> points = new ConcurrentHashMap<>();
     private final Map<String, Class<?>> names = new ConcurrentHashMap<>();
     private final Map<Class<?>, Object> defaults = new ConcurrentHashMap<>();
+    private final Map<String, PointOptions> options;
     private final ScriptServices services;
     private final List<ScriptListener> listeners;
     private final ScriptTaskWrapper wrapper;
@@ -35,6 +36,7 @@ public final class ScriptRuntime implements AutoCloseable {
 
     private ScriptRuntime(Builder builder) {
         requireGroovy4(GroovySystem.getVersion());
+        this.options = Map.copyOf(builder.options);
         this.services =
                 new ScriptServices(
                         builder.http,
@@ -74,15 +76,41 @@ public final class ScriptRuntime implements AutoCloseable {
 
     /** 返回指定范围的扩展点代理，可重复使用；每次调用方法时重新解析绑定。 */
     public <T> T get(Class<T> type, Scope scope) {
-        Point point = point(type);
-        return type.cast(
-                Proxy.newProxyInstance(
-                        type.getClassLoader(),
-                        new Class<?>[] {type},
-                        new PointHandler(this, point, scope)));
+        return proxy(type, new PointHandler(this, point(type), scope, null));
     }
 
-    /** 判断对象是否为 {@link #get} 返回的代理。 */
+    /**
+     * 查找指定范围当前绑定的脚本，没有绑定时返回空，不使用默认实现。
+     *
+     * <p>返回的代理固定使用查找时的脚本版本，适合在一次业务处理中多次调用；不要长期保存。
+     *
+     * @throws ScriptException 绑定存在但脚本加载失败
+     */
+    public <T> Optional<T> findBound(Class<T> type, Scope scope) {
+        Point point = point(type);
+        LoadedScript script = resolver.resolve(point.definition, scope);
+        if (script == null) return Optional.empty();
+        return Optional.of(proxy(type, new PointHandler(this, point, scope, script)));
+    }
+
+    /** 判断 {@link #findBound} 返回的脚本是否自己实现了接口的 default 方法。 */
+    public static boolean isImplemented(Object bound, String method, Class<?>... parameters) {
+        if (!(Proxy.getInvocationHandler(bound) instanceof PointHandler handler)
+                || handler.script == null)
+            throw new IllegalArgumentException("只支持 findBound 返回的代理");
+        try {
+            return !handler.script.compiled().getType().getMethod(method, parameters).isDefault();
+        } catch (NoSuchMethodException error) {
+            throw new IllegalArgumentException(error);
+        }
+    }
+
+    private static <T> T proxy(Class<T> type, PointHandler handler) {
+        return type.cast(
+                Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[] {type}, handler));
+    }
+
+    /** 判断对象是否为本运行时创建的扩展点代理。 */
     public static boolean isProxy(Object target) {
         return Proxy.isProxyClass(target.getClass())
                 && Proxy.getInvocationHandler(target) instanceof PointHandler;
@@ -113,7 +141,7 @@ public final class ScriptRuntime implements AutoCloseable {
         return points.computeIfAbsent(
                 type,
                 key -> {
-                    PointDefinition definition = new PointDefinition(key);
+                    PointDefinition definition = definition(key);
                     Class<?> existing = names.putIfAbsent(definition.getName(), key);
                     if (existing != null && existing != key)
                         throw new IllegalStateException(
@@ -123,7 +151,15 @@ public final class ScriptRuntime implements AutoCloseable {
                 });
     }
 
-    private Object invoke(Point point, Scope scope, Method method, Object[] args) throws Throwable {
+    private PointDefinition definition(Class<?> type) {
+        ExtensionPoint settings = type.getAnnotation(ExtensionPoint.class);
+        PointOptions option = settings == null ? null : options.get(settings.name());
+        return new PointDefinition(type, option == null ? new PointOptions() : option);
+    }
+
+    private Object invoke(
+            Point point, Scope scope, LoadedScript pinned, Method method, Object[] args)
+            throws Throwable {
         Object fallback = defaults.get(point.definition.getType());
         FailurePolicy policy = point.definition.getSettings().failure();
         if (policy == FailurePolicy.USE_DEFAULT && fallback == null)
@@ -132,8 +168,9 @@ public final class ScriptRuntime implements AutoCloseable {
         ScriptException failure = null;
         try {
             if (closed) throw new ScriptException(Reason.REJECTED, "脚本运行时已关闭");
-            LoadedScript script = resolver.resolve(point.definition, scope);
-            if (script != null) return execute(point, script, method, args);
+            LoadedScript script =
+                    pinned != null ? pinned : resolver.resolve(point.definition, scope);
+            if (script != null) return execute(point, scope, script, method, args);
             if (fallback == null)
                 throw new ScriptException(
                         Reason.NOT_BOUND,
@@ -151,13 +188,14 @@ public final class ScriptRuntime implements AutoCloseable {
                 policy,
                 point.definition.getName(),
                 failure.getReason(),
-                MaskingScriptLog.mask(describe(failure)));
+                describe(failure));
         return policy == FailurePolicy.USE_DEFAULT
                 ? call(fallback, method, args)
                 : emptyValue(method.getReturnType());
     }
 
-    private Object execute(Point point, LoadedScript script, Method method, Object[] args) {
+    private Object execute(
+            Point point, Scope scope, LoadedScript script, Method method, Object[] args) {
         long start = System.nanoTime();
         long deadline = start + point.definition.getTimeout().toNanos();
         Reason reason = null;
@@ -173,7 +211,8 @@ public final class ScriptRuntime implements AutoCloseable {
                             throw new InvocationTargetException(error);
                         }
                     };
-            return point.executor.execute(wrapper.wrap(task), deadline);
+            return point.executor.execute(
+                    wrapper.wrap(task), point.definition.isolationKey(scope), deadline);
         } catch (ScriptException error) {
             reason = error.getReason();
             throw error;
@@ -215,8 +254,12 @@ public final class ScriptRuntime implements AutoCloseable {
         };
     }
 
-    // 附带脚本中的出错行号，不输出完整堆栈
-    private static String describe(ScriptException failure) {
+    /** 返回用于日志的失败说明：脱敏手机号，附带脚本中的出错行号，不含完整堆栈。 */
+    public static String describe(ScriptException failure) {
+        return MaskingScriptLog.mask(locate(failure));
+    }
+
+    private static String locate(ScriptException failure) {
         Throwable cause = failure.getCause();
         if (failure.getReason() != Reason.EXECUTION || cause == null) return failure.getMessage();
         return Arrays.stream(cause.getStackTrace())
@@ -253,13 +296,17 @@ public final class ScriptRuntime implements AutoCloseable {
 
     private record Point(PointDefinition definition, PointExecutor executor) {}
 
-    private record PointHandler(ScriptRuntime runtime, Point point, Scope scope)
+    /**
+     * @param script 固定使用的脚本版本，为 null 时每次调用重新解析
+     */
+    private record PointHandler(
+            ScriptRuntime runtime, Point point, Scope scope, LoadedScript script)
             implements InvocationHandler {
         @Override
         public Object invoke(Object proxy, Method method, Object[] args) throws Throwable {
             return method.getDeclaringClass() == Object.class
                     ? invokeObjectMethod(point, scope, proxy, method, args)
-                    : runtime.invoke(point, scope, method, args);
+                    : runtime.invoke(point, scope, script, method, args);
         }
     }
 
@@ -268,6 +315,7 @@ public final class ScriptRuntime implements AutoCloseable {
         private final BindingSource bindings;
         private final ArtifactSource artifacts;
         private final List<ScriptListener> listeners = new ArrayList<>();
+        private final Map<String, PointOptions> options = new HashMap<>();
         private ScriptJsonFactory json = () -> null;
         private ScriptHttpClient http;
         private ScriptCrypto crypto;
@@ -327,6 +375,12 @@ public final class ScriptRuntime implements AutoCloseable {
 
         public Builder listener(ScriptListener listener) {
             this.listeners.add(listener);
+            return this;
+        }
+
+        /** 按扩展点名称覆盖注解中的运行参数。 */
+        public Builder pointOptions(String point, PointOptions options) {
+            this.options.put(point, options);
             return this;
         }
 

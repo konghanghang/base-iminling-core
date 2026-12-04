@@ -274,6 +274,68 @@ class ScriptRuntimeTest {
     }
 
     @Test
+    void findBoundPinsVersionAndReportsImplementedMethods() {
+        Scope scope = Scope.of("customer", "a").and("api", "x");
+        assertThat(runtime.findBound(Isolated.class, scope)).isEmpty();
+        String both =
+                "import com.iminling.script.TestPoints.Isolated\nclass S implements Isolated {"
+                        + " String first(String input) { 'v1' }\n String second(String input) { 'v1' } }";
+        bind("test.isolated", "{customer=a}", "1", both);
+        runtime.refresh();
+        Isolated pinned = runtime.findBound(Isolated.class, scope).orElseThrow();
+        assertThat(ScriptRuntime.isImplemented(pinned, "second", String.class)).isTrue();
+
+        bind(
+                "test.isolated",
+                "{customer=a}",
+                "2",
+                "import com.iminling.script.TestPoints.Isolated\nclass S implements Isolated {"
+                        + " String first(String input) { 'v2' } }");
+        runtime.refresh();
+        assertThat(pinned.first("")).isEqualTo("v1");
+        Isolated updated = runtime.findBound(Isolated.class, scope).orElseThrow();
+        assertThat(updated.first("")).isEqualTo("v2");
+        assertThat(updated.second("")).isEqualTo("default");
+        assertThat(ScriptRuntime.isImplemented(updated, "second", String.class)).isFalse();
+    }
+
+    @Test
+    void limitsShareOfSingleCustomer() throws Exception {
+        String source =
+                "import com.iminling.script.TestPoints.Isolated\nclass S implements Isolated {"
+                        + " String first(String input) { while (input == 'loop') { }\n return 'done' } }";
+        bind("test.isolated", "{customer=slow}", "1", source);
+        bind("test.isolated", "{customer=other}", "1", source);
+        PointOptions options =
+                new PointOptions().maxConcurrency(4).timeout(Duration.ofSeconds(1)).maxShare(0.5);
+        try (ScriptRuntime limited =
+                ScriptRuntime.builder(this::findBinding, this::findArtifact)
+                        .pointOptions("test.isolated", options)
+                        .build()) {
+            Isolated slow = limited.get(Isolated.class, Scope.of("customer", "slow"));
+            Isolated other = limited.get(Isolated.class, Scope.of("customer", "other"));
+            assertThat(slow.first("")).isEqualTo("done");
+            List<CompletableFuture<Throwable>> loops = new ArrayList<>();
+            ExecutorService callers = Executors.newFixedThreadPool(3);
+            for (int i = 0; i < 3; i++)
+                loops.add(
+                        CompletableFuture.supplyAsync(
+                                () -> catchThrowable(() -> slow.first("loop")), callers));
+            // 上限为 2，第三个调用立即被拒绝，其他客户不受影响
+            CompletableFuture.anyOf(loops.toArray(CompletableFuture[]::new)).get(5, TimeUnit.SECONDS);
+            assertThat(other.first("")).isEqualTo("done");
+            List<Reason> reasons = new ArrayList<>();
+            for (var loop : loops) reasons.add(reasonOf(loop.get(5, TimeUnit.SECONDS)));
+            assertThat(reasons)
+                    .containsExactlyInAnyOrder(Reason.REJECTED, Reason.TIMEOUT, Reason.TIMEOUT);
+            org.awaitility.Awaitility.await()
+                    .ignoreExceptions()
+                    .until(() -> slow.first("").equals("done"));
+            callers.shutdown();
+        }
+    }
+
+    @Test
     void closeRejectsNewCalls() {
         bind("test.strict", "{company=1}", "1", strict("'v1'"));
         Strict point = runtime.get(Strict.class, Scope.of("company", 1));
@@ -319,10 +381,10 @@ class ScriptRuntimeTest {
 
         MDC.put("trace", "abc");
         try {
-            PointDefinition definition = new PointDefinition(Strict.class);
+            PointDefinition definition = new PointDefinition(Strict.class, new PointOptions());
             PointExecutor executor = new PointExecutor(definition);
             long deadline = System.nanoTime() + Duration.ofSeconds(2).toNanos();
-            assertThat(executor.execute(() -> MDC.get("trace"), deadline)).isEqualTo("abc");
+            assertThat(executor.execute(() -> MDC.get("trace"), null, deadline)).isEqualTo("abc");
             executor.close();
         } catch (Throwable error) {
             throw new AssertionError(error);

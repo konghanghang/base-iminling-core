@@ -454,3 +454,74 @@ hosts=api.example.com
 生产环境由业务实现 `ArtifactSource` 和 `BindingSource` 两个 Bean，从数据库或配置中心读取。同一制品名称和版本的内容发布后不要修改，变更应发布新版本并更新绑定。
 
 绑定结果会一直缓存，包括“没有绑定”。新增、修改或停用绑定后，需要在每个应用实例上调用 `scriptRuntime.refresh("order.discount")` 或 `refresh()`，通常由变更消息触发，并加一个定时任务兜底。
+
+### 对外接口按客户定制
+
+开启后，存在绑定脚本的客户请求会在参数绑定之前交给脚本处理，controller 不需要修改；其余请求和内部调用行为不变。设计说明见[对外接口按客户定制方案](plan/script-api.md)。
+
+```yaml
+app:
+  script:
+    api:
+      enabled: true
+    points:
+      "[api.customize]":
+        max-concurrency: 40
+        timeout: 3s
+```
+
+业务提供客户识别，账号不存在或已停用时返回 null：
+
+```java
+@Bean
+ApiCustomerResolver apiCustomerResolver(AccountService accounts) {
+    return appKey -> accounts.findEnabledCustomerId(appKey);
+}
+```
+
+业务验签过滤器排在 `ApiScriptFilter` 之后，并跳过脚本已验签的请求：
+
+```java
+if (ApiScriptRequests.isVerified(request)) {
+    // 客户身份只能取自 ApiScriptRequests.customer(request)，不要再从请求中读取
+    chain.doFilter(request, response);
+    return;
+}
+```
+
+脚本示例，`handleResponse` 可以不写：
+
+```groovy
+import com.iminling.script.api.ScriptContext
+import com.iminling.script.web.ApiRequest
+import com.iminling.script.web.ApiRequestResult
+import com.iminling.script.web.ApiResponse
+import com.iminling.script.web.ApiResponseResult
+import com.iminling.script.web.ApiScript
+
+class PartnerApi implements ApiScript {
+    private final ScriptContext ctx
+
+    PartnerApi(ScriptContext ctx) {
+        this.ctx = ctx
+    }
+
+    @Override
+    ApiRequestResult handleRequest(ApiRequest request) {
+        String expected = ctx.crypto().hmacSha256Hex(request.body, ctx.secret('partner-key'))
+        if (expected != request.header('X-Sign')) {
+            return ApiRequestResult.reject(401, '{"code":401,"message":"签名错误"}')
+        }
+        Map<String, Object> input = ctx.json().readMap(request.body)
+        return ApiRequestResult.verified(ctx.json().write([name: input['task_name']]))
+    }
+
+    @Override
+    ApiResponseResult handleResponse(ApiResponse response) {
+        Map<String, Object> result = ctx.json().readMap(response.body)
+        return ApiResponseResult.of(ctx.json().write([ret: result['code'], data: result['data']]))
+    }
+}
+```
+
+绑定的扩展点名称为 `api.customize`，范围为“接口 + 客户”或“客户”。使用 `app.script.location` 时，文件名中的接口需要 URL 编码，例如 `api=POST+%2Fv1%2Ftask%2F%7Bid%7D,customer=1001.properties`。

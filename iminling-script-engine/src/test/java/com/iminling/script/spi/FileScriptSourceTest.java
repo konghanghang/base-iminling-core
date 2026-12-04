@@ -38,6 +38,10 @@ class FileScriptSourceTest {
         assertThat(binding.getSecrets()).containsExactlyInAnyOrder("k1", "k2");
         assertThat(binding.getAllowedHosts()).containsExactly("api.example");
         assertThat(source.find("p.one", Map.of("company", "../1"))).isNull();
+        Files.writeString(
+                root.resolve("bindings/p.one/api=POST+%2Fv1%2Ftask.properties"),
+                "artifact=demo\nversion=1.0\n");
+        assertThat(source.find("p.one", Map.of("api", "POST /v1/task"))).isNotNull();
         assertThatThrownBy(() -> source.find("p.one", Map.of())).hasMessageContaining("缺少 version");
     }
 }

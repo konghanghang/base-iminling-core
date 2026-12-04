@@ -15,16 +15,37 @@ final class PointDefinition {
     private final Class<?> type;
     private final ExtensionPoint settings;
     private final Duration timeout;
+    private final int maxConcurrency;
+    private final int queueCapacity;
+    private final int maxPerKey;
     private final SandboxConfiguration compilerConfig;
 
-    PointDefinition(Class<?> type) {
+    PointDefinition(Class<?> type, PointOptions options) {
         this.type = type;
         this.settings = type.getAnnotation(ExtensionPoint.class);
         if (!type.isInterface() || settings == null)
             throw new IllegalArgumentException(type.getName() + " 不是标注 @ExtensionPoint 的接口");
         if (!NAME.matcher(settings.name()).matches())
             throw new IllegalArgumentException("扩展点名称不合法: " + settings.name());
-        this.timeout = parseTimeout(settings.timeout());
+        if (!settings.isolateBy().isEmpty()
+                && !Arrays.asList(settings.scopes()).contains(settings.isolateBy()))
+            throw new IllegalArgumentException("隔离维度未在 scopes 中声明: " + settings.isolateBy());
+        this.timeout =
+                options.getTimeout() != null
+                        ? options.getTimeout()
+                        : parseTimeout(settings.timeout());
+        this.maxConcurrency =
+                options.getMaxConcurrency() != null
+                        ? options.getMaxConcurrency()
+                        : settings.maxConcurrency();
+        this.queueCapacity =
+                options.getQueueCapacity() != null
+                        ? options.getQueueCapacity()
+                        : settings.queueCapacity();
+        this.maxPerKey =
+                options.getMaxShare() == 1
+                        ? Integer.MAX_VALUE
+                        : Math.max(1, (int) (maxConcurrency * options.getMaxShare()));
         this.compilerConfig = new SandboxConfiguration(new SandboxPolicy(type, settings));
     }
 
@@ -69,6 +90,23 @@ final class PointDefinition {
 
     Duration getTimeout() {
         return timeout;
+    }
+
+    int getMaxConcurrency() {
+        return maxConcurrency;
+    }
+
+    int getQueueCapacity() {
+        return queueCapacity;
+    }
+
+    int getMaxPerKey() {
+        return maxPerKey;
+    }
+
+    /** 调用所属的隔离维度值，未声明隔离或调用没有该维度时为 null。 */
+    String isolationKey(Scope scope) {
+        return settings.isolateBy().isEmpty() ? null : scope.asMap().get(settings.isolateBy());
     }
 
     SandboxConfiguration getCompilerConfig() {

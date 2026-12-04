@@ -31,6 +31,8 @@
 | `app.context.headers` | 列表，空 | 透传的请求头白名单 |
 | `app.context.mdc` | 布尔，`false` | 将上下文写入 MDC |
 | `app.context.async` | 布尔，`false` | 注册传递上下文的 TaskDecorator；已有业务 TaskDecorator 时退让 |
+| `app.internal-call.enabled` | 布尔，`true` | 默认 RestTemplate 与 Feign Client 的出站请求携带内部调用标记；访问外部系统的请求也会携带 |
+| `app.internal-call.header` | 字符串，`X-Internal-Call` | 内部调用标记的请求头名称，调用方与服务端需要一致 |
 | `app.stack-trace.simplify.enabled` | 布尔，`false` | 错误通知使用精简堆栈 |
 | `app.stack-trace.simplify.include` | 前缀列表，空 | 始终保留的类名前缀 |
 | `app.stack-trace.simplify.exclude` | 前缀列表，常见框架前缀 | 丢弃的类名前缀，配置后替换默认值 |
@@ -45,6 +47,13 @@
 | `app.script.class-cache-size` | 整数，`500` | 脚本编译结果缓存数量 |
 | `app.script.binding-cache-size` | 整数，`10000` | 脚本绑定缓存数量，包含没有绑定的范围 |
 | `app.script.secrets.<名称>` | 字符串，空 | 脚本密钥的默认来源；业务提供 `SecretProvider` Bean 时不生效 |
+| `app.script.points.<扩展点>.timeout` / `max-concurrency` / `queue-capacity` | Duration / 整数 / 整数，沿用扩展点注解 | 覆盖扩展点的超时、线程数和队列长度，重启后生效；名称含点号时在 YAML 中写作 `"[api.customize]"` |
+| `app.script.points.<扩展点>.max-share` | 小数，`0.5` | 声明了 `isolateBy` 的扩展点中，单个维度值可占用的线程比例，1 表示不限制 |
+| `app.script.api.enabled` | 布尔，`false` | 启用对外接口按客户定制；需要脚本存储和 `ApiCustomerResolver` Bean，缺少时启动失败 |
+| `app.script.api.app-key-param` / `app-key-header` | 字符串，`appKey` | 传递 appKey 的查询参数和请求头；同时出现且不一致时不执行脚本 |
+| `app.script.api.max-body-size` | DataSize，`2MB` | 交给脚本处理的请求体上限，超过时返回 413；没有脚本的请求不受限 |
+| `app.script.api.order` | 整数，`0` | 过滤器顺序，业务验签过滤器必须排在其后 |
+| `app.script.api.notice` | 布尔，`false` | 接口脚本失败时发送错误通知 |
 | `errorHandler.enable` | 布尔，`false` | 错误通知总开关，作用于定时任务与 Web 异常通知；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
@@ -88,12 +97,14 @@ error.notice.user=ops-user-1,ops-user-2
 | `WebBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
 | `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
+| `InternalCallAutoConfiguration` | `app.internal-call.enabled` 未关闭 | 默认 RestTemplate 与 Feign Client 使用的 `InternalCallInterceptor`，支持业务 Bean 覆盖 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
 | `ScriptSourceAutoConfiguration`（script 模块） | 配置了 `app.script.location`，且业务未提供存储 Bean | `FileScriptSource` |
 | `ScriptAutoConfiguration`（script 模块） | 存在 `ArtifactSource` 和 `BindingSource` Bean | `ScriptRuntime` 及 JSON、HTTP、加解密、密钥的默认实现，均可由业务 Bean 覆盖；可选的上下文传递、编译失败通知和指标 |
+| `ScriptApiAutoConfiguration`（script 模块） | Servlet Web 应用，引入 `iminling-web`，且 `app.script.api.enabled=true` | `ApiScriptFilter` |
 
 web 模块对 JsonMapper、RestTemplate 等基础 Bean 的默认实现，可以通过业务提供同类型 Bean 覆盖。`GlobalArgumentBeanPostProcessor` 还会在已有 `GlobalArgumentResolverConfig` 时退让，避免这两种注册方式同时生效。
 
