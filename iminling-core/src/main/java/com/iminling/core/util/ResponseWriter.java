@@ -13,13 +13,13 @@ public final class ResponseWriter {
 
     public static void write(HttpServletResponse response, AuthorizeException error)
             throws IOException {
-        response.setStatus(error.getMessageCode().getCode());
+        response.setStatus(error.getErrorCode().getCode());
         response.setCharacterEncoding("UTF-8");
         response.setContentType("application/json;charset=UTF-8");
         response.setHeader("Access-Control-Allow-Origin", "*");
         response.getWriter()
                 .write(
                         JsonUtil.getInstant()
-                                .writeValueAsString(ResultModel.fail(error.getMessageCode())));
+                                .writeValueAsString(ResultModel.fail(error.getErrorCode())));
     }
 }

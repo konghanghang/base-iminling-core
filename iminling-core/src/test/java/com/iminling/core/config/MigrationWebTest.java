@@ -8,8 +8,10 @@ import com.iminling.common.json.JsonUtil;
 import com.iminling.core.annotation.*;
 import com.iminling.core.config.filter.LoginFilter;
 import com.iminling.core.config.value.ResultModel;
+import com.iminling.core.constant.ErrorCode;
 import com.iminling.core.constant.ResolveStrategy;
 import com.iminling.core.exception.AuthorizeException;
+import com.iminling.core.exception.BizException;
 import com.iminling.core.util.ThreadContext;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -64,6 +66,28 @@ class MigrationWebTest {
 
     record Input(@NotBlank String name) {}
 
+    enum OrderError implements ErrorCode {
+        STOCK_EMPTY(2001, "库存不足");
+
+        private final int code;
+        private final String message;
+
+        OrderError(int code, String message) {
+            this.code = code;
+            this.message = message;
+        }
+
+        @Override
+        public int getCode() {
+            return code;
+        }
+
+        @Override
+        public String getMessage() {
+            return message;
+        }
+    }
+
     @RestController
     static class TestController {
         @PostMapping("/nested/{id}")
@@ -92,6 +116,12 @@ class MigrationWebTest {
         @EnableResolve
         public String denied() {
             return "unexpected";
+        }
+
+        @GetMapping("/biz")
+        @EnableResolve
+        public String biz() {
+            throw new BizException(OrderError.STOCK_EMPTY);
         }
 
         @PostMapping("/validate")
@@ -142,6 +172,10 @@ class MigrationWebTest {
                     mvc.perform(get("/denied"))
                             .andExpect(status().isForbidden())
                             .andExpect(jsonPath("$.code").value(403));
+                    mvc.perform(get("/biz"))
+                            .andExpect(status().isInternalServerError())
+                            .andExpect(jsonPath("$.code").value(2001))
+                            .andExpect(jsonPath("$.message").value("库存不足"));
                     assertNull(ThreadContext.getClientInfo());
                 });
     }

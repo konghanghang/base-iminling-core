@@ -82,6 +82,21 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 
 保留的默认 JSON 协议包括 Long 转字符串和固定日期时间格式。迁移业务应用后，仍需检查自定义 JsonMapper、消息转换器、前端类型和 Feign 返回类型是否遵守同一约定。
 
+### 错误码
+
+`MessageCode` 改为实现 `ErrorCode` 接口，只保留通用码；`ResultModel`、`BizException`、`AuthorizeException` 改为接收 `ErrorCode`。
+
+| 2.x | 3.x |
+| --- | --- |
+| `fail(MessageCode)` / `new BizException(MessageCode)` / `new AuthorizeException(MessageCode)` | 参数类型改为 `ErrorCode`，传入 `MessageCode` 常量的调用无需修改 |
+| `getMessageCode()` / `setMessageCode()` | `getErrorCode()` / `setErrorCode()` |
+| `INTERNET_ERROR_400` / `INTERNET_ERROR_405` / `INTERNET_ERROR_406` | `BAD_REQUEST` / `METHOD_NOT_ALLOWED` / `NOT_ACCEPTABLE` |
+| `TOKEN_INVALID_CLAIM` | 已删除，可改用 `TOKEN_EXPIRED` 或业务自定义码 |
+| `PARAM_CODE_ERROR`、`PARAM_IS_NULL`、`IMAGE_FORMAT_ERROR` | 已删除，由业务自定义 |
+| `USER_*`、`ARTICLE_*`、`JOB_*`、`SYSTEM_*`、`TRANSACTION_ERROR`、`ERROR_MAX` | 已删除，由业务自定义 |
+
+业务错误码的定义方式见[功能与用法](usage.md#错误码)。成功和默认失败的 code、message 保持不变。
+
 ## 4. 调整可选组件与已移除能力
 
 ### MyBatis-Plus 与 Feign

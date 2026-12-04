@@ -1,5 +1,6 @@
 package com.iminling.core.config.value;
 
+import com.iminling.core.constant.ErrorCode;
 import com.iminling.core.constant.MessageCode;
 
 public class ResultModel<T> {
@@ -9,7 +10,7 @@ public class ResultModel<T> {
 
     public ResultModel() {}
 
-    public ResultModel(MessageCode code) {
+    public ResultModel(ErrorCode code) {
         this.code = code.getCode();
         this.message = code.getMessage();
     }
@@ -46,7 +47,7 @@ public class ResultModel<T> {
         return new ResultModel<>(MessageCode.RESULT_FAIL);
     }
 
-    public static ResultModel<Object> fail(MessageCode code) {
+    public static ResultModel<Object> fail(ErrorCode code) {
         return new ResultModel<>(code);
     }
 

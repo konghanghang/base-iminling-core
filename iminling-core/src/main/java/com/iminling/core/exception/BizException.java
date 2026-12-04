@@ -1,9 +1,10 @@
 package com.iminling.core.exception;
 
+import com.iminling.core.constant.ErrorCode;
 import com.iminling.core.constant.MessageCode;
 
 public class BizException extends RuntimeException {
-    private MessageCode messageCode;
+    private ErrorCode errorCode;
 
     public BizException() {
         this(MessageCode.RESULT_FAIL);
@@ -13,16 +14,16 @@ public class BizException extends RuntimeException {
         super(message);
     }
 
-    public BizException(MessageCode code) {
+    public BizException(ErrorCode code) {
         super(code.getMessage());
-        this.messageCode = code;
+        this.errorCode = code;
     }
 
-    public MessageCode getMessageCode() {
-        return messageCode;
+    public ErrorCode getErrorCode() {
+        return errorCode;
     }
 
-    public void setMessageCode(MessageCode code) {
-        this.messageCode = code;
+    public void setErrorCode(ErrorCode code) {
+        this.errorCode = code;
     }
 }

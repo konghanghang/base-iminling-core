@@ -54,8 +54,8 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(AuthorizeException.class)
     public ResultModel<?> authorizeExceptionHandler(
             AuthorizeException error, HttpServletRequest request, HttpServletResponse response) {
-        response.setStatus(error.getMessageCode().getCode());
-        return ResultModel.fail(error.getMessageCode());
+        response.setStatus(error.getErrorCode().getCode());
+        return ResultModel.fail(error.getErrorCode());
     }
 
     @ExceptionHandler(MissingServletRequestParameterException.class)
@@ -75,9 +75,9 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BizException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ResultModel<?> baseExceptionHandler(BizException error) {
-        return error.getMessageCode() == null
+        return error.getErrorCode() == null
                 ? ResultModel.fail(error.getMessage())
-                : ResultModel.fail(error.getMessageCode());
+                : ResultModel.fail(error.getErrorCode());
     }
 
     @ExceptionHandler(Exception.class)

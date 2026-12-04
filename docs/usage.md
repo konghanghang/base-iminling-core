@@ -76,7 +76,37 @@ curl -X POST http://localhost:8080/items/books \
 {"code":200,"data":{"name":"Alice"},"message":"请求成功"}
 ```
 
-`ResultModel.ok()`、`fail()`、`fail(String)`、`fail(MessageCode)`、`fail(String, int)` 可直接构造结果，数据通过 `setData()` 设置。无参 `new ResultModel<>()` 的 code 为 0；它不等同于 `ok()`。
+`ResultModel.ok()`、`fail()`、`fail(String)`、`fail(ErrorCode)`、`fail(String, int)` 可直接构造结果，数据通过 `setData()` 设置。无参 `new ResultModel<>()` 的 code 为 0；它不等同于 `ok()`。
+
+### 错误码
+
+`ErrorCode` 接口定义 `getCode()` 和 `getMessage()`。本库的 `MessageCode` 只提供通用码：`RESULT_OK`、`RESULT_FAIL`、`BAD_REQUEST`、`UNAUTHORIZED`、`FORBIDDEN`、`NOT_FOUND`、`METHOD_NOT_ALLOWED`、`NOT_ACCEPTABLE`、token 类、`PERMISSION_DENY` 和 `PARAM_ERROR`。业务错误码由业务自定义枚举实现 `ErrorCode`：
+
+```java
+package example;
+
+import com.iminling.core.constant.ErrorCode;
+
+public enum OrderError implements ErrorCode {
+    STOCK_EMPTY(2001, "库存不足");
+
+    private final int code;
+    private final String message;
+
+    OrderError(int code, String message) {
+        this.code = code;
+        this.message = message;
+    }
+
+    @Override
+    public int getCode() { return code; }
+
+    @Override
+    public String getMessage() { return message; }
+}
+```
+
+`throw new BizException(OrderError.STOCK_EMPTY)` 返回 HTTP 500 和 `{"code":2001,"message":"库存不足"}`。`AuthorizeException` 会把错误码的 code 设为 HTTP 状态，只应传入 4xx 范围的码。
 
 下列声明返回类型不自动包装：`ResultModel`、`ResponseEntity`、`StreamingResponseBody`、`SseEmitter`。运行时已经是 `ResultModel` 的响应也避免再次包装。声明返回 String 且开启返回处理时，会输出统一结构的 JSON 文本，并设置 JSON Content-Type。
 
@@ -90,8 +120,8 @@ HTTP 状态和 JSON 中的 `code` 是两层信息，不能假设永远相等：
 | --- | --- | --- |
 | 普通成功响应包装 | 沿用原响应状态，一般 200 | `code=200`、实际 data |
 | Controller 直接返回 `ResultModel.fail(...)` | 未自行设置时一般仍为 200 | 失败 code / message |
-| `AuthorizeException` | 取 MessageCode 的 code，例如 401 / 403 | 对应 code / message |
-| `BizException` | 500 | 有 MessageCode 时使用它，否则为默认失败 code 500 和异常消息 |
+| `AuthorizeException` | 取 ErrorCode 的 code，例如 401 / 403 | 对应 code / message |
+| `BizException` | 500 | 有 ErrorCode 时使用它，否则为默认失败 code 500 和异常消息 |
 | 参数绑定、缺少请求参数、Bean 校验异常 | 500 | `code=500`，message 为校验信息 |
 | 找不到 Handler 或静态资源 | 404 | `code=404`，message 包含路径 |
 | 其他 Exception | 500 | 默认系统异常，详细异常写入日志 |
