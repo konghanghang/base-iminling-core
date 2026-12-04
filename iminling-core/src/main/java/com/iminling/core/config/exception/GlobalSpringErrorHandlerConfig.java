@@ -1,6 +1,7 @@
 package com.iminling.core.config.exception;
 
 import com.iminling.core.notice.SendNoticeService;
+import com.iminling.core.notice.StackTraceProperties;
 
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.context.annotation.*;
@@ -17,10 +18,12 @@ public class GlobalSpringErrorHandlerConfig {
     @Bean
     @ConditionalOnMissingBean(TaskScheduler.class)
     public ThreadPoolTaskScheduler taskScheduler(
-            ConfigurableEnvironment environment, List<SendNoticeService> services) {
+            ConfigurableEnvironment environment,
+            List<SendNoticeService> services,
+            StackTraceProperties stackTrace) {
         ThreadPoolTaskScheduler scheduler = new ThreadPoolTaskScheduler();
         scheduler.setThreadNamePrefix("iminling-scheduled-");
-        scheduler.setErrorHandler(new GlobalSpringErrorHandler(environment, services));
+        scheduler.setErrorHandler(new GlobalSpringErrorHandler(environment, services, stackTrace.renderer()));
         return scheduler;
     }
 }

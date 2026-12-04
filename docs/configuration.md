@@ -29,6 +29,10 @@
 | `app.context.headers` | 列表，空 | 透传的请求头白名单 |
 | `app.context.mdc` | 布尔，`false` | 将上下文写入 MDC |
 | `app.context.async` | 布尔，`false` | 注册传递上下文的 TaskDecorator；已有业务 TaskDecorator 时退让 |
+| `app.stack-trace.simplify.enabled` | 布尔，`false` | 错误通知使用精简堆栈 |
+| `app.stack-trace.simplify.include` | 前缀列表，空 | 始终保留的类名前缀 |
+| `app.stack-trace.simplify.exclude` | 前缀列表，常见框架前缀 | 丢弃的类名前缀，配置后替换默认值 |
+| `app.stack-trace.simplify.max-frames` | 整数，`0` | 每层异常最多输出帧数，0 不限制 |
 | `errorHandler.enable` | 布尔，`false` | 允许本库的定时任务错误处理器调用通知服务；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 

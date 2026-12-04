@@ -403,4 +403,28 @@ public class NoticeService implements SendNoticeService {
 }
 ```
 
-接收人配置形式见[配置参考](configuration.md#基础配置示例)。`TelegramRobotApi.sendMessage(token, chatId, content)` 是可手动调用的 HTTP 工具，没有自动作为 SendNoticeService 注册；凭据由业务提供，当前方法也没有将 Telegram 响应内容映射成业务成功/失败结果。
+接收人配置形式见[配置参考](configuration.md#基础配置示例)。
+
+### 精简堆栈
+
+通知默认包含完整堆栈。开启精简后，每层异常保留首帧、`include` 前缀的帧及未命中 `exclude` 的帧，其余帧以计数代替：
+
+```yaml
+app:
+  stack-trace:
+    simplify:
+      enabled: true
+      include: [com.example.]
+      max-frames: 30
+```
+
+`exclude` 默认包含 JDK 反射、Servlet 容器、Spring、MyBatis、Feign、OkHttp 等前缀，配置后整体替换默认值。工具类 `StackTraceFilter` 也可以直接调用。
+
+日志输出不受该配置影响。需要在日志中精简堆栈时，在业务 `logback-spring.xml` 中注册转换器，参数为始终保留的前缀：
+
+```xml
+<conversionRule conversionWord="simpleEx"
+                class="com.iminling.core.log.SimplifiedThrowableConverter"/>
+<property name="CONSOLE_LOG_PATTERN"
+          value="%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n%simpleEx{com.example.}"/>
+````TelegramRobotApi.sendMessage(token, chatId, content)` 是可手动调用的 HTTP 工具，没有自动作为 SendNoticeService 注册；凭据由业务提供，当前方法也没有将 Telegram 响应内容映射成业务成功/失败结果。

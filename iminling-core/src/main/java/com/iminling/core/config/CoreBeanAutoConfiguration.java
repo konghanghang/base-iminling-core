@@ -11,6 +11,7 @@ import com.iminling.core.config.value.GlobalReturnValueHandler;
 import com.iminling.core.context.ContextPropagationInterceptor;
 import com.iminling.core.log.RequestLogPolicy;
 import com.iminling.core.log.RequestLogProperties;
+import com.iminling.core.notice.StackTraceProperties;
 import com.iminling.core.util.PathMatcher;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -37,7 +38,8 @@ import java.util.Set;
 @EnableConfigurationProperties({
     RequestLogProperties.class,
     InterceptorProperties.class,
-    HttpTimeoutProperties.class
+    HttpTimeoutProperties.class,
+    StackTraceProperties.class
 })
 public class CoreBeanAutoConfiguration {
     @Bean
