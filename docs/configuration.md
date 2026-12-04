@@ -98,6 +98,7 @@ error.notice.user=ops-user-1,ops-user-2
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
 | `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
 | `InternalCallAutoConfiguration` | `app.internal-call.enabled` 未关闭 | 默认 RestTemplate 与 Feign Client 使用的 `InternalCallInterceptor`，支持业务 Bean 覆盖 |
+| `AuditAutoConfiguration` | 始终注册 | `@Audit` 切面和默认的 `LogAuditRecorder`；存在业务 `AuditRecorder` Bean 时默认实现退让 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |

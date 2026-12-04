@@ -248,6 +248,42 @@ app:
 
 入站请求头不做校验，必须由网关剥离外部请求中伪造的同名头。`ContextHolder` 与 `ThreadContext` 相互独立，`ThreadContext` 的行为不变。
 
+## 审计日志
+
+在 Controller 或最外层 Service 方法上标注 `@Audit`，方法结束后记录一条审计日志：
+
+```java
+@Audit(module = "用户", action = "修改", target = "#req.id", fields = {"#req.name"})
+public void update(UserReq req) {
+    AuditDetails.put("before", userMapper.selectById(req.getId()).getName());
+    // ...
+}
+```
+
+- `target` 和 `fields` 是 SpEL，可用 `#参数名` 和 `#result`（返回值），在方法结束后取值。未列出的参数不会记录，不要列出密码等敏感字段。
+- `AuditDetails.put()` 用于在方法内补充字段，例如修改前的值。
+- 操作人需要业务提供，未提供时为 null：
+
+```java
+@Bean
+AuditOperatorProvider auditOperatorProvider() {
+    return () -> {
+        Account account = ThreadContext.getAccount(Account.class);
+        return account == null ? null : new AuditOperator(account.id(), account.name());
+    };
+}
+```
+
+默认以 JSON 输出到日志 `com.iminling.web.audit.LogAuditRecorder`。需要入库或发消息时注册 `AuditRecorder` Bean，可以有多个；注册后默认日志输出不再生效，仍需要时自行声明 `LogAuditRecorder` Bean。记录器在业务线程中同步执行，抛出的异常只写错误日志。
+
+使用限制：
+
+- 登录或权限被拦截、参数绑定失败的请求没有进入方法，不会记录。
+- 同类内部调用不经过代理，不会记录。
+- 方法处于外层事务中时，记录发生在外层事务提交之前，写库的记录器也会加入该事务，因此应标注在最外层方法上。
+- 返回 `CompletableFuture`、`DeferredResult` 等异步结果的方法，在方法返回时就记录，不反映异步任务的最终结果；`@Async` 方法取不到请求线程中的操作人和 IP。
+- IP 优先取自 `X-Forwarded-For` 等请求头，需要由网关覆盖外部传入的值，否则可以伪造。
+
 ## 参数校验
 
 将 `@Validate` 放在由 Spring 管理的 Controller 方法上，配合 `jakarta.validation` 注解使用。切面会先校验方法参数本身的约束，再对非 null 参数对象执行 Bean 校验。嵌套对象需要 Jakarta `@Valid` 才会级联。
