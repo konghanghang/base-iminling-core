@@ -18,6 +18,11 @@ import java.nio.charset.StandardCharsets;
 
 public class CustomizeGlobalFilter extends OncePerRequestFilter implements Ordered {
     private static final Logger LOG = LoggerFactory.getLogger(CustomizeGlobalFilter.class);
+    private final RequestLogPolicy policy;
+
+    public CustomizeGlobalFilter(RequestLogPolicy policy) {
+        this.policy = policy;
+    }
 
     @Override
     public int getOrder() {
@@ -33,9 +38,7 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
         client.setRequestIp(getRemoteIpAddr(request));
         client.setRequestTime(System.currentTimeMillis());
         ThreadContext.setClientInfo(client);
-        boolean log =
-                LogUtils.containsMethod(request.getMethod())
-                        && LogUtils.canLog(request.getRequestURI());
+        boolean log = policy.shouldLog(request.getMethod(), request.getRequestURI());
         HttpServletRequest req = request;
         HttpServletResponse res = response;
         if (log) {
@@ -44,7 +47,7 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
             if (!(res instanceof ContentCachingResponseWrapper))
                 res = new ContentCachingResponseWrapper(res);
             RequestLog requestLog = new RequestLog();
-            requestLog.wrap(req, null);
+            requestLog.wrap(req, null, policy);
             LOG.info("{}", requestLog);
         }
         long start = System.currentTimeMillis();
@@ -81,7 +84,8 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
                                 requestBody,
                                 responseBody,
                                 error == null ? null : error.getMessage(),
-                                System.currentTimeMillis() - start);
+                                System.currentTimeMillis() - start,
+                                policy);
                         LOG.info("{}", responseLog);
                     } finally {
                         if (responseWrapper != null) responseWrapper.copyBodyToResponse();

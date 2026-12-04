@@ -15,6 +15,15 @@
 | `mybatis-plus.refresh-mapper` | 布尔，`false` | 启用开发期 XML mapper 热加载；要求 MyBatis-Plus 及 `SqlSessionFactory` 可用 |
 | `mybatis-plus.refresh-mapper-interval` | 整数，`5` | 热加载扫描间隔，单位秒；必须大于 0，仅启用热加载时读取 |
 | `application.rest.timeout.enable` | 布尔，`false` | 启用默认 `EnhanceRestTemplate` 内的固定 URL 超时规则，当前只有 GET `/index`；不是通用 URL 配置绑定 |
+| `app.log.request.enabled` | 布尔，`true` | 关闭后不再缓存正文、不输出 Servlet 请求日志；请求上下文仍会设置和清理 |
+| `app.log.request.exclude-paths` | Ant 路径列表，见下文默认值 | 不输出日志的路径，匹配不区分大小写 |
+| `app.log.request.exclude-suffixes` | 后缀列表，见下文默认值 | 不输出日志的后缀，直接按 `endsWith` 判断 |
+| `app.log.request.methods` | 列表，`GET, POST, PUT, DELETE` | 输出日志的请求方法 |
+| `app.log.request.ignore-headers` | 列表，常见浏览器头 | 不输出的请求/响应头，不区分大小写 |
+| `app.log.request.mask-headers` | 列表，空 | 输出时以 `******` 替换值的请求/响应头，建议加入 `Authorization` |
+| `app.log.request.max-body-length` | 整数，`500` | 响应日志中请求体、响应体各保留的字符数 |
+| `app.web.interceptor.exclude-paths` | Ant 路径列表，与日志默认值相同 | 不经过本库参数预读及业务登录/权限过滤器的路径 |
+| `app.web.interceptor.exclude-suffixes` | 后缀列表，与日志默认值相同 | 同上，按后缀判断 |
 | `errorHandler.enable` | 布尔，`false` | 允许本库的定时任务错误处理器调用通知服务；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
@@ -100,7 +109,7 @@ public class JsonConfiguration {
 | CORS | 注册名为 `corsFilter` 的 Bean，允许任意 Origin、请求头和方法；未启用允许携带凭据 |
 | 静态资源 | 添加 `/static/**` → `classpath:/static/` |
 | 业务过滤器顺序 | 先登录过滤器，再权限过滤器；同组 Bean 由 Spring 排序，跨组不按 `getOrder()` 混排 |
-| 日志排除路径 | 同时影响 MVC 业务拦截器；排除路径不会经过本库参数预读及业务登录/权限过滤器 |
+| 排除路径 | 日志排除与业务拦截器排除分别配置，默认值均为 `/error`、`/do_not_delete/*`、`/fonts/**`、`/css/**`、`/actuator/**`、`/webjars/**` 及常见静态资源后缀 |
 
 `corsFilter` 没有 `@ConditionalOnMissingBean`，因此不能简单再声明同名 Bean 并期望本库退让。若应用完全接管 MVC，可通过 Spring Boot 标准配置排除 `com.iminling.core.config.CustomizeMvcAutoConfiguration`，再自行注册所需的拦截器、消息转换与 CORS；排除这一配置会同时移除它承担的其他 MVC 设置。默认 JsonMapper、异常处理等还由 Core 配置提供。
 
@@ -123,7 +132,5 @@ public class JsonConfiguration {
 
 ## 未实现的配置能力
 
-- `filters.log` 目前只有常量声明，没有实际读取与控制逻辑，配置它不会关闭日志。
-- 日志路径、请求方法和请求头排除表目前写在代码中，没有通用 YAML 列表绑定。可通过日志框架控制对应 Logger 级别；这只影响输出，不关闭过滤器的缓存与处理逻辑。
 - 本库没有内置“按注解自动完成登录、角色或权限判断”的实现，需要业务注册过滤器。
 - 本库没有 JPA、QueryDSL、Swagger、OpenAPI 或 Nacos 专用自动配置。

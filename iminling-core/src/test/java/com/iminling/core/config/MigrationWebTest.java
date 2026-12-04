@@ -181,6 +181,26 @@ class MigrationWebTest {
     }
 
     @Test
+    void logExclusionsDoNotBypassBusinessFilters() {
+        runner.withPropertyValues("app.log.request.exclude-paths=/denied")
+                .run(
+                        context -> {
+                            MockMvc mvc =
+                                    MockMvcBuilders.webAppContextSetup(context)
+                                            .addFilters(
+                                                    context.getBean(CustomizeGlobalFilter.class))
+                                            .build();
+                            mvc.perform(get("/denied")).andExpect(status().isForbidden());
+                        });
+        runner.withPropertyValues("app.web.interceptor.exclude-paths=/denied")
+                .run(
+                        context -> {
+                            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+                            mvc.perform(get("/denied")).andExpect(status().isOk());
+                        });
+    }
+
+    @Test
     void retainsCustomValidationAndHandlesEmptyBody() {
         runner.run(
                 context -> {

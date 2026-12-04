@@ -1,7 +1,6 @@
 package com.iminling.core.log;
 
 import com.iminling.common.json.JsonUtil;
-import com.iminling.core.util.LogUtils;
 import com.iminling.core.util.ThreadContext;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -26,7 +25,7 @@ public class RequestLog {
         this.type = type;
     }
 
-    public void wrap(HttpServletRequest request, String requestBody) {
+    public void wrap(HttpServletRequest request, String requestBody, RequestLogPolicy policy) {
         uri = request.getRequestURI();
         httpMethod = request.getMethod();
         param = JsonUtil.obj2Str(request.getParameterMap());
@@ -36,8 +35,10 @@ public class RequestLog {
             Collections.list(request.getHeaderNames())
                     .forEach(
                             name -> {
-                                if (!LogUtils.containsHeader(name))
-                                    headers.put(name, request.getHeader(name));
+                                if (!policy.isIgnoredHeader(name))
+                                    headers.put(
+                                            name,
+                                            policy.headerValue(name, request.getHeader(name)));
                             });
         header = JsonUtil.obj2Str(headers);
         clientIp =

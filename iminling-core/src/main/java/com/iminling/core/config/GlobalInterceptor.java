@@ -10,7 +10,6 @@ import com.iminling.core.util.*;
 
 import jakarta.servlet.http.*;
 
-import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.http.server.ServletServerHttpRequest;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
@@ -21,20 +20,20 @@ import java.util.List;
 public class GlobalInterceptor implements HandlerInterceptor {
     private final DefaultRequestDataReader defaultRequestDataReader;
     private final List<Filter> filters;
+    private final PathMatcher excludes;
 
     public GlobalInterceptor(
-            DefaultRequestDataReader reader,
-            List<Filter> filters,
-            ConfigurableEnvironment environment) {
+            DefaultRequestDataReader reader, List<Filter> filters, PathMatcher excludes) {
         this.defaultRequestDataReader = reader;
         this.filters = new ArrayList<>(filters);
+        this.excludes = excludes;
     }
 
     @Override
     public boolean preHandle(
             HttpServletRequest request, HttpServletResponse response, Object handler)
             throws Exception {
-        if (!(handler instanceof HandlerMethod method) || !LogUtils.canLog(request.getRequestURI()))
+        if (!(handler instanceof HandlerMethod method) || excludes.match(request.getRequestURI()))
             return true;
         EnableResolve resolve = method.getMethodAnnotation(EnableResolve.class);
         if (resolve == null) resolve = method.getBeanType().getAnnotation(EnableResolve.class);

@@ -127,11 +127,11 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 - `@EnableResolve` 的策略、嵌套 JSON 参数名、空值及 Optional；消费项目已启用 `-parameters`。
 - 统一返回的结构、Long 字符串、日期格式；ResponseEntity、流式响应和直接 ResultModel 的处理方式。
 - HTTP 状态码与业务 code；参数校验、BizException 当前通常使用 HTTP 500。
-- 业务 LoginFilter / AuthFilter 的注册、注解判断、组内顺序和请求上下文。路径排除同时跳过本库 MVC 拦截器，见[日志说明](usage.md#日志与路径排除)。
+- 业务 LoginFilter / AuthFilter 的注册、注解判断、组内顺序和请求上下文。日志排除与业务拦截器排除已分别配置，见[日志说明](usage.md#日志与路径排除)。
 - core 默认 CORS、内容协商和消息转换设置与业务原有 MVC 配置是否一致，见[配置参考](configuration.md#默认-web-行为)。
 - MyBatis 真实查询、分页、填充和现有 customizer；Feign 服务发现、返回解包、超时和业务失败码处理。
 
-`filters.log` 没有实现配置开关；按 URL 设置 RestTemplate 超时仍是固定 `/index` 规则。迁移时不要把旧常量或示例类当作已经外部化的配置能力。
+`filters.log` 常量已删除，请求日志改用 `app.log.request.*` 配置；`LogUtils` 已删除，`CustomizeGlobalFilter` 构造时需要传入 `RequestLogPolicy`。按 URL 设置 RestTemplate 超时仍是固定 `/index` 规则。迁移时不要把旧常量或示例类当作已经外部化的配置能力。
 
 ## 验证入口
 

@@ -8,9 +8,13 @@ import com.iminling.core.config.exception.*;
 import com.iminling.core.config.filter.*;
 import com.iminling.core.config.rest.*;
 import com.iminling.core.config.value.GlobalReturnValueHandler;
+import com.iminling.core.log.RequestLogPolicy;
+import com.iminling.core.log.RequestLogProperties;
+import com.iminling.core.util.PathMatcher;
 
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.*;
 import org.springframework.core.env.ConfigurableEnvironment;
 import org.springframework.http.converter.StringHttpMessageConverter;
@@ -22,11 +26,13 @@ import tools.jackson.databind.json.JsonMapper;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @AutoConfiguration(
         beforeName = "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Import(GlobalSpringErrorHandlerConfig.class)
+@EnableConfigurationProperties({RequestLogProperties.class, InterceptorProperties.class})
 public class CoreBeanAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
@@ -36,8 +42,8 @@ public class CoreBeanAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CustomizeGlobalFilter customizeGlobalFilter() {
-        return new CustomizeGlobalFilter();
+    public CustomizeGlobalFilter customizeGlobalFilter(RequestLogProperties properties) {
+        return new CustomizeGlobalFilter(new RequestLogPolicy(properties));
     }
 
     @Bean
@@ -78,6 +84,7 @@ public class CoreBeanAutoConfiguration {
     @ConditionalOnMissingBean
     public GlobalInterceptor globalInterceptor(
             ConfigurableEnvironment environment,
+            InterceptorProperties properties,
             DefaultRequestDataReader reader,
             List<LoginFilter> loginFilters,
             List<AuthFilter> authFilters) {
@@ -87,7 +94,11 @@ public class CoreBeanAutoConfiguration {
             filters.addAll(loginFilters);
         if ("enable".equals(environment.getProperty(ApplicationConstant.KEY_FILTER_AUTH, "enable")))
             filters.addAll(authFilters);
-        return new GlobalInterceptor(reader, filters, environment);
+        var excludes =
+                new PathMatcher(
+                        Set.copyOf(properties.getExcludePaths()),
+                        Set.copyOf(properties.getExcludeSuffixes()));
+        return new GlobalInterceptor(reader, filters, excludes);
     }
 
     @Bean

@@ -216,7 +216,7 @@ Controller 方法可标记 `@Authentication(roles = {}, permissions = {"item:rea
 
 先执行所有登录过滤器，再执行所有权限过滤器；同组的 `getOrder()` 影响 Spring 注入顺序，不跨组重新排序。`filters.login=disable` / `filters.auth=disable` 可分别关闭一组过滤器；配置值必须是字符串 enable / disable，见[配置表](configuration.md#本库读取的配置项)。
 
-业务过滤器对符合条件的 Controller 请求执行，并不由库自动按注解筛选；应像示例那样在业务实现里判断注解。日志排除路径会提前跳过本库的 MVC 拦截器，因此也跳过业务鉴权，见[日志与路径排除](#日志与路径排除)。
+业务过滤器对符合条件的 Controller 请求执行，并不由库自动按注解筛选；应像示例那样在业务实现里判断注解。`app.web.interceptor.exclude-paths` 中的路径会跳过本库的 MVC 拦截器，因此也跳过业务鉴权，见[日志与路径排除](#日志与路径排除)。
 
 ### ThreadContext
 
@@ -262,15 +262,25 @@ public class ValidationController {
 
 ### Servlet 请求日志
 
-`CustomizeGlobalFilter` 默认输出 INFO 日志，包含 URI、方法、请求头、查询参数，以及请求后的状态、耗时、缓存的请求/响应正文和异常消息。`ResponseLog` 中两类正文各保留前 500 个字符；请求正文缓存还受过滤器构造的容量限制，并非一定完整。
+`CustomizeGlobalFilter` 默认输出 INFO 日志，包含 URI、方法、请求头、查询参数，以及请求后的状态、耗时、缓存的请求/响应正文和异常消息。`ResponseLog` 中两类正文各保留前 `app.log.request.max-body-length`（默认 500）个字符；请求正文缓存还受过滤器构造的容量限制，并非一定完整。
 
-仅 GET、POST、PUT、DELETE 且未被排除的路径启用这套正文缓存与日志。PATCH 仍能使用自定义 JSON 参数，但当前不在 Servlet 日志方法列表中。
+默认仅 GET、POST、PUT、DELETE 且未被排除的路径启用这套正文缓存与日志，可通过 `app.log.request.methods` 调整。
 
 路径排除包括 `/error`、`/do_not_delete/*`、`/fonts/**`、`/css/**`、`/actuator/**`、`/webjars/**`，以及 `.js`、`.gif`、`.jpg`、`.jpeg`、`.ico`、`.css`、`.ttd`、`.png` 后缀。Ant 路径匹配不区分大小写，后缀判断是直接 `endsWith`。
 
-同一 `LogUtils.canLog()` 也用于 GlobalInterceptor：这些路径不会经过本库参数预读及登录/权限过滤器。该路径表不应被当作只影响日志显示的设置。
+日志排除只影响日志。GlobalInterceptor 使用独立的 `app.web.interceptor.exclude-paths` / `exclude-suffixes`，默认值与日志排除相同；列入其中的路径不会经过本库参数预读及登录/权限过滤器。
 
-当前没有生效的 `filters.log` 开关，也没有外部化的路径/请求头列表。请求头过滤表不是自动脱敏规则，Authorization 和业务请求体仍可能被记录；业务接入时应据实际记录内容调整日志方案。
+`ignore-headers` 只决定不输出哪些头；需要脱敏的头配置到 `mask-headers`，例如：
+
+```yaml
+app:
+  log:
+    request:
+      mask-headers: [Authorization]
+      max-body-length: 1000
+```
+
+请求体和响应体不做脱敏，含敏感字段的接口应加入排除路径或关闭请求日志。完整配置项见[配置参考](configuration.md#本库读取的配置项)。
 
 ### OkHttp 日志
 

@@ -1,7 +1,6 @@
 package com.iminling.core.log;
 
 import com.iminling.common.json.JsonUtil;
-import com.iminling.core.util.LogUtils;
 
 import jakarta.servlet.http.*;
 
@@ -33,7 +32,8 @@ public class ResponseLog {
             String requestBody,
             String responseBody,
             String error,
-            long time) {
+            long time,
+            RequestLogPolicy policy) {
         uri = request.getRequestURI();
         httpMethod = request.getMethod();
         respStatus = response.getStatus();
@@ -44,13 +44,14 @@ public class ResponseLog {
         response.getHeaderNames()
                 .forEach(
                         name -> {
-                            if (!LogUtils.containsHeader(name))
-                                headers.put(name, response.getHeader(name));
+                            if (!policy.isIgnoredHeader(name))
+                                headers.put(
+                                        name, policy.headerValue(name, response.getHeader(name)));
                         });
         header = JsonUtil.obj2Str(headers);
         this.error = error;
-        this.requestBody = requestBody.substring(0, Math.min(500, requestBody.length()));
-        this.responseBody = responseBody.substring(0, Math.min(500, responseBody.length()));
+        this.requestBody = policy.truncate(requestBody);
+        this.responseBody = policy.truncate(responseBody);
     }
 
     @Override
