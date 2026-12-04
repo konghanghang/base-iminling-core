@@ -1,0 +1,2 @@
+com.iminling.redis.RedisTemplateAutoConfiguration
+com.iminling.redis.lock.LockAutoConfiguration

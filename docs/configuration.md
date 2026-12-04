@@ -40,6 +40,7 @@
 | `app.error.debug.enabled` | 布尔，`false` | 允许凭令牌在响应中返回异常详情 |
 | `app.error.debug.header` | 字符串，`X-Debug-Token` | 携带令牌的请求头 |
 | `app.error.debug.token` | 字符串，未配置 | 调试令牌，为空时调试详情不生效 |
+| `app.redis.key-prefix` | 字符串，未配置 | `iminling-redis` 中 RedisTemplate / StringRedisTemplate 的 key 前缀 |
 | `errorHandler.enable` | 布尔，`false` | 错误通知总开关，作用于定时任务与 Web 异常通知；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
@@ -76,15 +77,17 @@ error.notice.user=ops-user-1,ops-user-2
 
 ## 自动配置与 Bean 覆盖
 
-注册入口为 [AutoConfiguration.imports](../iminling-core/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
+注册入口为 core 的 [AutoConfiguration.imports](../iminling-core/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 与 redis 模块的 [AutoConfiguration.imports](../iminling-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
 
 | 自动配置 | 条件 | 注册内容与覆盖边界 |
 | --- | --- | --- |
 | `CoreBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
 | `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
-| `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、Map 包装配置，以及受配置项控制的 SQL 日志和 mapper 热加载 |
+| `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
+| `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
+| `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
 
 core 对 JsonMapper、RestTemplate 等基础 Bean 的默认实现，可以通过业务提供同类型 Bean 覆盖。`GlobalArgumentBeanPostProcessor` 还会在已有 `GlobalArgumentResolverConfig` 时退让，避免这两种注册方式同时生效。
 

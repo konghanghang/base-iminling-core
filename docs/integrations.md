@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [功能与用法](usage.md) · [配置参考](configuration.md)
 
-`iminling-core` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional。消费项目必须显式引入所需组件；不使用它们时，仅引入 core 即可启动基础 MVC 功能。
+`iminling-core` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional；Redis 能力在独立模块 `iminling-redis` 中，见 [Redis 与分布式锁](#redis-与分布式锁)。消费项目必须显式引入所需组件；不使用它们时，仅引入 core 即可启动基础 MVC 功能。
 
 本页的版本与当前基线对应：Spring Boot 4.0.9、Spring Cloud 2025.1.4、MyBatis-Plus 3.5.16。示例依赖片段需合并到消费项目的 POM，并保留 Java 17 和参数名编译配置。
 
@@ -280,3 +280,71 @@ services:
 - 默认 Feign Client 的 OkHttp 连接失败重试关闭；连接、读取超时由官方 adapter 根据 Feign Request.Options 处理。业务可用目标 OpenFeign 版本支持的 `spring.cloud.openfeign.client.config` 设置各 Client 参数，或用 `app.http.timeout.rules` 按客户端名称和路径覆盖，见[HTTP 超时规则](configuration.md#http-超时规则)。
 
 真实服务发现、注册中心与远端调用需要在消费项目验收；仓库已有测试覆盖响应解包和本地 HTTP 请求，不替代外部环境验证。
+
+## Redis 与分布式锁
+
+### 依赖
+
+```xml
+<dependency>
+    <groupId>com.iminling</groupId>
+    <artifactId>iminling-redis</artifactId>
+    <version>3.0.0-SNAPSHOT</version>
+</dependency>
+<!-- 使用 @DistributedLock 时 -->
+<dependency>
+    <groupId>org.redisson</groupId>
+    <artifactId>redisson</artifactId>
+    <version>4.8.0</version>
+</dependency>
+```
+
+连接按 Spring Boot 的 `spring.data.redis.*` 配置。模块不依赖 core，非 Web 应用也可以使用。
+
+### RedisTemplate 与 key 前缀
+
+- 本模块注册名为 `redisTemplate` 的 `RedisTemplate<String, Object>`：key 为字符串，值和 Hash 值用 Jackson 3 序列化为 JSON。没有写入类型信息，读出的对象是 Map、List、字符串或数值，需要实体类型时用 `JsonUtil.convert()` 转换，或自行定义带类型的模板。业务已有同名 Bean 时本模块退让。
+- 配置 `app.redis.key-prefix` 后，`redisTemplate` 与 `StringRedisTemplate` 的 key 都会自动加该前缀，读出 key（如 `keys`、`scan`）时去掉前缀；Hash 内部字段名不加前缀。未配置时 `StringRedisTemplate` 仍由 Spring Boot 提供。
+- 缓存前缀使用 Spring Boot 的 `spring.cache.redis.key-prefix`；Redisson 客户端可在自己的 `Config` 上设置 `new PrefixNameMapper(prefix)`。
+
+```yaml
+spring:
+  data:
+    redis:
+      host: localhost
+app:
+  redis:
+    key-prefix: "order-service:"
+```
+
+### 分布式锁
+
+存在 `RedissonClient` Bean 时启用。RedissonClient 由业务配置或 Redisson 官方 starter 提供，本模块不创建客户端。
+
+```java
+package example;
+
+import com.iminling.redis.lock.DistributedLock;
+import org.springframework.stereotype.Service;
+
+@Service
+public class PayService {
+    @DistributedLock(name = "order-pay", key = "#orderId", waitTime = 500)
+    public void pay(long orderId) {
+        // 同一 orderId 同时只有一个实例执行
+    }
+}
+```
+
+| 属性 | 默认值 | 说明 |
+| --- | --- | --- |
+| `name` | 类全名.方法名 | 锁名称，最终 key 为 `lock:<name>[:<key>]` |
+| `key` | 空 | SpEL，可用 `#参数名`；结果为 null 时抛 IllegalStateException，不会退化为全局锁 |
+| `waitTime` | `0` | 获取锁的等待时间，0 表示不等待 |
+| `leaseTime` | `-1` | 持有时间，-1 由 Redisson 看门狗续期直到方法结束 |
+| `timeUnit` | 毫秒 | 上面两个时间的单位 |
+
+- 获取失败时默认抛出 `LockAcquireException`，方法不会执行；注册 `LockFailureHandler` Bean 可改为返回其他结果。
+- 方法结束后只释放当前线程持有的锁；指定 `leaseTime` 且方法执行超过该时间时，锁可能已被自动释放并被其他实例获取。
+- 注解通过 Spring AOP 代理生效：同一个类内部的 this 调用、非 public 方法不会加锁。
+- 编程式调用使用 `LockTemplate.execute(key, waitTime, leaseTime, unit, supplier)`；实现 `LockClient` 并注册为 Bean 可替换底层实现。

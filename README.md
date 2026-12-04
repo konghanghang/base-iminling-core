@@ -21,6 +21,7 @@ Java 公共工具和 Spring Boot 自动配置库，提供 JSON/XML、HTTP、缓�
 | --- | --- | --- |
 | `iminling-common` | 日期、文件、JSON/XML、OkHttp、缓存、加解密和 ID 工具 | 否，按需调用工具类 |
 | `iminling-core` | MVC 参数与返回、异常、校验、请求日志、业务过滤器、跨服务上下文、错误通知；可选 MyBatis-Plus / Feign 集成 | 是，同时依赖 common |
+| `iminling-redis` | JSON 值的 RedisTemplate、key 前缀、基于 Redisson 的 `@DistributedLock` | 是，依赖 common 与 Spring Data Redis，可单独引入 |
 
 ## 快速接入
 
