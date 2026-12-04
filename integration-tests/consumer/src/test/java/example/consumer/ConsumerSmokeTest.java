@@ -7,10 +7,12 @@ import com.iminling.core.annotation.EnableResolve;
 import com.iminling.core.constant.ResolveStrategy;
 
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.SpringBootConfiguration;
 import org.springframework.boot.autoconfigure.EnableAutoConfiguration;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.context.ApplicationContext;
 import org.springframework.context.annotation.Import;
 import org.springframework.util.ClassUtils;
 import org.springframework.web.bind.annotation.*;
@@ -42,6 +44,7 @@ class ConsumerSmokeTest {
     }
 
     @LocalServerPort int port;
+    @Autowired ApplicationContext context;
 
     @Test
     void startsAndServesRequestsWithoutRemovedIntegrations() throws Exception {
@@ -69,5 +72,8 @@ class ConsumerSmokeTest {
         assertEquals(200, body.path("code").asInt());
         assertEquals("consumer", body.path("data").path("name").asString());
         assertEquals("9007199254740993", body.path("data").path("id").asString());
+        assertTrue(
+                context.getBeansOfType(com.iminling.core.context.ContextFilter.class).isEmpty(),
+                "上下文传播默认关闭");
     }
 }
