@@ -41,6 +41,10 @@
 | `app.error.debug.header` | 字符串，`X-Debug-Token` | 携带令牌的请求头 |
 | `app.error.debug.token` | 字符串，未配置 | 调试令牌，为空时调试详情不生效 |
 | `app.redis.key-prefix` | 字符串，未配置 | `iminling-redis` 中 RedisTemplate / StringRedisTemplate 的 key 前缀 |
+| `app.script.location` | 字符串，未配置 | 脚本目录，支持 `classpath:` 前缀或本地路径，用于开发和测试；业务提供 `ArtifactSource` 或 `BindingSource` Bean 时不生效 |
+| `app.script.class-cache-size` | 整数，`500` | 脚本编译结果缓存数量 |
+| `app.script.binding-cache-size` | 整数，`10000` | 脚本绑定缓存数量，包含没有绑定的范围 |
+| `app.script.secrets.<名称>` | 字符串，空 | 脚本密钥的默认来源；业务提供 `SecretProvider` Bean 时不生效 |
 | `errorHandler.enable` | 布尔，`false` | 错误通知总开关，作用于定时任务与 Web 异常通知；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
@@ -88,6 +92,8 @@ error.notice.user=ops-user-1,ops-user-2
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
+| `ScriptSourceAutoConfiguration`（script 模块） | 配置了 `app.script.location`，且业务未提供存储 Bean | `FileScriptSource` |
+| `ScriptAutoConfiguration`（script 模块） | 存在 `ArtifactSource` 和 `BindingSource` Bean | `ScriptRuntime` 及 JSON、HTTP、加解密、密钥的默认实现，均可由业务 Bean 覆盖；可选的上下文传递、编译失败通知和指标 |
 
 web 模块对 JsonMapper、RestTemplate 等基础 Bean 的默认实现，可以通过业务提供同类型 Bean 覆盖。`GlobalArgumentBeanPostProcessor` 还会在已有 `GlobalArgumentResolverConfig` 时退让，避免这两种注册方式同时生效。
 

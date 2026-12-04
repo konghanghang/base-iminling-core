@@ -22,6 +22,8 @@ Java 公共工具和 Spring Boot 自动配置库，提供 JSON/XML、HTTP、缓�
 | `iminling-common` | 日期、文件、JSON/XML、OkHttp、缓存、加解密和 ID 工具 | 否，按需调用工具类 |
 | `iminling-web` | MVC 参数与返回、异常、校验、请求日志、业务过滤器、跨服务上下文、错误通知；可选 MyBatis-Plus / Feign 集成 | 是，同时依赖 common |
 | `iminling-redis` | JSON 值的 RedisTemplate、key 前缀、基于 Redisson 的 `@DistributedLock` | 是，依赖 common 与 Spring Data Redis，可单独引入 |
+| [`iminling-script`](iminling-script/README.md) | 可热更新的 Groovy 脚本扩展点，含沙箱、超时隔离与失败策略；需要将 Groovy 版本固定为 4.0.x | 是，依赖 common 与 `iminling-script-engine`，可单独引入 |
+| `iminling-script-engine` | 不依赖 Spring 的脚本引擎核心 | 否，通过 `ScriptRuntime.builder` 创建 |
 
 ## 快速接入
 

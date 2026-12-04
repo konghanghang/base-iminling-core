@@ -36,6 +36,8 @@
         <module>iminling-common</module>
         <module>iminling-web</module>
         <module>iminling-redis</module>
+        <module>iminling-script-engine</module>
+        <module>iminling-script</module>
     </modules>
     <properties>
         <java.version>17</java.version>
@@ -46,6 +48,9 @@
         <mybatis-plus.version>3.5.16</mybatis-plus.version>
         <okhttp.version>4.12.0</okhttp.version>
         <redisson.version>4.8.0</redisson.version>
+        <!-- 覆盖 Spring Boot 管理的 Groovy 5，脚本引擎只支持 4.0.x -->
+        <groovy.version>4.0.33</groovy.version>
+        <archunit.version>1.5.1</archunit.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -59,6 +64,16 @@
             <dependency>
                 <groupId>com.iminling</groupId>
                 <artifactId>iminling-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iminling</groupId>
+                <artifactId>iminling-web</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.iminling</groupId>
+                <artifactId>iminling-script-engine</artifactId>
                 <version>${project.version}</version>
             </dependency>
         </dependencies>

@@ -351,3 +351,106 @@ public class PayService {
 - 方法结束后只释放当前线程持有的锁，释放失败（锁已过期或 Redis 不可用）只记录 WARN 日志，不改变方法结果；指定 `leaseTime` 且方法执行超过该时间时，锁可能已被自动释放并被其他实例获取。
 - 注解通过 Spring AOP 代理生效：同一个类内部的 this 调用、非 public 方法不会加锁。
 - 编程式调用使用 `LockTemplate.execute(key, waitTime, leaseTime, unit, supplier)`；实现 `LockClient` 并注册为 Bean 可替换底层实现。
+
+## Groovy 脚本引擎
+
+引入 `iminling-script` 后，宿主可以把一个 Java 接口声明为扩展点，由脚本按租户、任务等范围提供实现，并在运行时更新。设计说明见[脚本能力方案](plan/script-engine.md)。
+
+### 依赖与 Groovy 版本
+
+```xml
+<properties>
+    <!-- Spring Boot 4 默认管理 Groovy 5，脚本引擎只支持 4.0.x -->
+    <groovy.version>4.0.33</groovy.version>
+</properties>
+
+<dependency>
+    <groupId>com.iminling</groupId>
+    <artifactId>iminling-script</artifactId>
+    <version>3.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+`groovy.version` 只对继承 `spring-boot-starter-parent` 的项目有效。只导入 Boot BOM 的项目，需要在 `dependencyManagement` 中、Boot BOM 之前导入 4.0.x 的 `org.apache.groovy:groovy-bom`。版本不对时应用启动失败并给出提示。
+
+运行脚本的应用需要设置 `-XX:MaxMetaspaceSize`，使旧版本脚本的类能及时回收。
+
+### 声明与调用扩展点
+
+```java
+package example;
+
+import com.iminling.script.api.Capability;
+import com.iminling.script.api.ExtensionPoint;
+import com.iminling.script.api.FailurePolicy;
+
+@ExtensionPoint(
+        name = "order.discount",
+        timeout = "500ms",
+        failure = FailurePolicy.USE_DEFAULT,
+        scopes = {"shop", "company"},
+        capabilities = {Capability.HTTP, Capability.SECRETS})
+public interface DiscountRule {
+    java.math.BigDecimal apply(java.math.BigDecimal amount);
+}
+```
+
+```java
+DiscountRule rule =
+        scriptRuntime.get(DiscountRule.class, Scope.of("company", companyId).and("shop", shopId));
+BigDecimal result = rule.apply(amount);
+```
+
+- 实现该接口的 Spring Bean 自动注册为默认实现，每个扩展点最多一个；没有匹配的绑定时调用。
+- 先查 shop + company 的绑定，再查 company 的绑定；没有绑定也没有默认实现时按失败策略处理，`FAIL` 抛出 `ScriptException`。
+- 脚本在扩展点独立的线程池中执行，不在调用方的事务和 ThreadLocal 中；MDC 会传递，引入 `iminling-web` 时上下文也会传递。
+- 首次调用的读取和编译在调用线程上进行，不计入 `timeout`。
+
+### 编写脚本
+
+```groovy
+import com.iminling.script.api.ScriptContext
+import example.DiscountRule
+
+class CompanyDiscount implements DiscountRule {
+    static class Params {
+        BigDecimal rate
+    }
+
+    private final ScriptContext ctx
+
+    CompanyDiscount(ScriptContext ctx) {
+        this.ctx = ctx
+    }
+
+    @Override
+    BigDecimal apply(BigDecimal amount) {
+        return amount * ctx.params(Params).rate
+    }
+}
+```
+
+一个脚本必须有且只有一个扩展点实现类，可以包含辅助类，不能有类外语句。JSON 沿用 `JsonUtil` 的规则，Long 会输出为字符串；对接方要求数字时，提供自己的 `ScriptJsonFactory` Bean。Groovy 与 Java 的语义差异见[脚本编写规范](plan/script-engine.md#脚本编写规范)。
+
+### 提供脚本与绑定
+
+开发和测试可以配置 `app.script.location`，目录结构如下：
+
+```
+scripts/
+  artifacts/discount/1.groovy
+  bindings/order.discount/company=1.properties
+  bindings/order.discount/shop=9,company=1.properties
+```
+
+```properties
+artifact=discount
+version=1
+params={"rate":0.8}
+secrets=partner-key
+hosts=api.example.com
+```
+
+生产环境由业务实现 `ArtifactSource` 和 `BindingSource` 两个 Bean，从数据库或配置中心读取。同一制品名称和版本的内容发布后不要修改，变更应发布新版本并更新绑定。
+
+绑定结果会一直缓存，包括“没有绑定”。新增、修改或停用绑定后，需要在每个应用实例上调用 `scriptRuntime.refresh("order.discount")` 或 `refresh()`，通常由变更消息触发，并加一个定时任务兜底。
