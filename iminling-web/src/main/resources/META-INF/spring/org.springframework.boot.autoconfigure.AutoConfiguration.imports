@@ -1,0 +1,5 @@
+com.iminling.web.config.WebBeanAutoConfiguration
+com.iminling.web.config.CustomizeMvcAutoConfiguration
+com.iminling.web.context.ContextAutoConfiguration
+com.iminling.web.config.feign.CustomizeFeignAutoConfiguration
+com.iminling.web.config.mybatis.CustomizeMybatisConfig

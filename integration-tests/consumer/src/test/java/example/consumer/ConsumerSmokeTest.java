@@ -3,8 +3,8 @@ package example.consumer;
 import static org.junit.jupiter.api.Assertions.*;
 
 import com.iminling.common.json.JsonUtil;
-import com.iminling.core.annotation.EnableResolve;
-import com.iminling.core.constant.ResolveStrategy;
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.constant.ResolveStrategy;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -73,7 +73,7 @@ class ConsumerSmokeTest {
         assertEquals("consumer", body.path("data").path("name").asString());
         assertEquals("9007199254740993", body.path("data").path("id").asString());
         assertTrue(
-                context.getBeansOfType(com.iminling.core.context.ContextFilter.class).isEmpty(),
+                context.getBeansOfType(com.iminling.web.context.ContextFilter.class).isEmpty(),
                 "上下文传播默认关闭");
     }
 }

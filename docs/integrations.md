@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [功能与用法](usage.md) · [配置参考](configuration.md)
 
-`iminling-core` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional；Redis 能力在独立模块 `iminling-redis` 中，见 [Redis 与分布式锁](#redis-与分布式锁)。消费项目必须显式引入所需组件；不使用它们时，仅引入 core 即可启动基础 MVC 功能。
+`iminling-web` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional；Redis 能力在独立模块 `iminling-redis` 中，见 [Redis 与分布式锁](#redis-与分布式锁)。消费项目必须显式引入所需组件；不使用它们时，仅引入 `iminling-web` 即可启动基础 MVC 功能。
 
 本页的版本与当前基线对应：Spring Boot 4.0.9、Spring Cloud 2025.1.4、MyBatis-Plus 3.5.16。示例依赖片段需合并到消费项目的 POM，并保留 Java 17 和参数名编译配置。
 
@@ -107,9 +107,9 @@ package example;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.iminling.core.annotation.EnableResolve;
-import com.iminling.core.constant.ResolveStrategy;
-import com.iminling.core.page.*;
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.constant.ResolveStrategy;
+import com.iminling.web.page.*;
 import org.springframework.web.bind.annotation.*;
 
 @RestController
@@ -140,7 +140,7 @@ Mapper 改为继承 `BatchMapper<T>` 即可获得三个批量方法，其余 Map
 ```java
 package example;
 
-import com.iminling.core.config.mybatis.BatchMapper;
+import com.iminling.web.config.mybatis.BatchMapper;
 
 public interface ItemMapper extends BatchMapper<ItemEntity> {}
 ```
@@ -222,7 +222,7 @@ mybatis-plus:
 ```java
 package example;
 
-import com.iminling.core.config.value.ResultModel;
+import com.iminling.web.config.value.ResultModel;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 
@@ -301,7 +301,7 @@ services:
 </dependency>
 ```
 
-连接按 Spring Boot 的 `spring.data.redis.*` 配置。模块不依赖 core，非 Web 应用也可以使用。
+连接按 Spring Boot 的 `spring.data.redis.*` 配置。模块不依赖 `iminling-web`，非 Web 应用也可以使用。
 
 ### RedisTemplate 与 key 前缀
 

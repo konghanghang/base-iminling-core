@@ -40,11 +40,13 @@ Spring Boot 2 / Java 8 项目不能只替换公共库版本。先确定业务应
 <dependencies>
     <dependency>
         <groupId>com.iminling</groupId>
-        <artifactId>iminling-core</artifactId>
+        <artifactId>iminling-web</artifactId>
         <version>3.0.0-SNAPSHOT</version>
     </dependency>
 </dependencies>
 ```
+
+2.x 的 `iminling-core` 在 3.x 中改名为 `iminling-web`，Maven 不会把它识别为 2.x 的新版本，需要手动替换依赖坐标。包名同步由 `com.iminling.core` 改为 `com.iminling.web`，业务代码中的 import 一并替换，例如 `com.iminling.core.annotation.EnableResolve` 改为 `com.iminling.web.annotation.EnableResolve`；自动配置类 `CoreBeanAutoConfiguration` 改名为 `WebBeanAutoConfiguration`，按类名排除自动配置的项目需同步修改。
 
 仅使用工具类的项目可以引用 `iminling-common`。业务项目不需要改成与本库相同的构建工具，但应配置等价的 Java 版本和 `-parameters`。
 
@@ -128,7 +130,7 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 - 统一返回的结构、Long 字符串、日期格式；ResponseEntity、流式响应和直接 ResultModel 的处理方式。
 - HTTP 状态码与业务 code；参数校验、BizException 当前通常使用 HTTP 500。
 - 业务 LoginFilter / AuthFilter 的注册、注解判断、组内顺序和请求上下文。日志排除与业务拦截器排除已分别配置，见[日志说明](usage.md#日志与路径排除)。
-- core 默认 CORS、内容协商和消息转换设置与业务原有 MVC 配置是否一致，见[配置参考](configuration.md#默认-web-行为)。
+- web 模块默认 CORS、内容协商和消息转换设置与业务原有 MVC 配置是否一致，见[配置参考](configuration.md#默认-web-行为)。
 - MyBatis 真实查询、分页、填充和现有 customizer；Feign 服务发现、返回解包、超时和业务失败码处理。
 
 `filters.log` 常量已删除，请求日志改用 `app.log.request.*` 配置；`LogUtils` 已删除，`CustomizeGlobalFilter` 构造时需要传入 `RequestLogPolicy`；`RequestLog.wrap` / `ResponseLog.wrap` 增加 `RequestLogPolicy` 参数；`GlobalInterceptor` 的第三个构造参数由 `ConfigurableEnvironment` 改为排除路径 `PathMatcher`。`application.rest.timeout.enable` 与固定的 GET `/index` 超时规则已删除，`UrlProperties` 由 `app.http.timeout.rules` 取代；`EnhanceRestTemplate` 构造参数改为 OkHttpClient 与 `HttpTimeoutMatcher`，`CustomizeFeignClient` 增加 `HttpTimeoutMatcher` 参数；`GlobalSpringErrorHandler` 改为接收 `ErrorNotifier`；`GlobalExceptionHandler` 构造时需要 `ErrorNotifier`、`ErrorProperties` 和堆栈渲染函数。

@@ -20,7 +20,7 @@ Java 公共工具和 Spring Boot 自动配置库，提供 JSON/XML、HTTP、缓�
 | 模块 | 用途 | 是否自动配置 Spring Boot |
 | --- | --- | --- |
 | `iminling-common` | 日期、文件、JSON/XML、OkHttp、缓存、加解密和 ID 工具 | 否，按需调用工具类 |
-| `iminling-core` | MVC 参数与返回、异常、校验、请求日志、业务过滤器、跨服务上下文、错误通知；可选 MyBatis-Plus / Feign 集成 | 是，同时依赖 common |
+| `iminling-web` | MVC 参数与返回、异常、校验、请求日志、业务过滤器、跨服务上下文、错误通知；可选 MyBatis-Plus / Feign 集成 | 是，同时依赖 common |
 | `iminling-redis` | JSON 值的 RedisTemplate、key 前缀、基于 Redisson 的 `@DistributedLock` | 是，依赖 common 与 Spring Data Redis，可单独引入 |
 
 ## 快速接入
@@ -50,13 +50,13 @@ Windows 使用 `mvnw.cmd`。首次运行需要下载 Maven 和依赖，普通构
 <dependencies>
     <dependency>
         <groupId>com.iminling</groupId>
-        <artifactId>iminling-core</artifactId>
+        <artifactId>iminling-web</artifactId>
         <version>3.0.0-SNAPSHOT</version>
     </dependency>
 </dependencies>
 ```
 
-只需要工具类时，将 `artifactId` 改为 `iminling-common`。core 通过 Spring Boot 的自动配置清单加载，无需扫描 `com.iminling` 包。参数名用于匹配 JSON 字段，因此消费项目必须保留 `-parameters`。
+只需要工具类时，将 `artifactId` 改为 `iminling-common`。web 模块通过 Spring Boot 的自动配置清单加载，无需扫描 `com.iminling` 包。参数名用于匹配 JSON 字段，因此消费项目必须保留 `-parameters`。
 
 ### 3. 添加一个接口
 
@@ -65,9 +65,9 @@ Windows 使用 `mvnw.cmd`。首次运行需要下载 Maven 和依赖，普通构
 ```java
 package example;
 
-import com.iminling.core.annotation.EnableResolve;
-import com.iminling.core.annotation.Validate;
-import com.iminling.core.constant.ResolveStrategy;
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.annotation.Validate;
+import com.iminling.web.constant.ResolveStrategy;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
@@ -111,7 +111,7 @@ curl -X POST http://localhost:8080/greetings \
 
 ## 接入后需要了解的默认行为
 
-- core 自动注册请求日志、异常处理、校验切面、参数处理器，以及默认 JsonMapper、RestTemplate 和 MVC 配置。
+- web 模块自动注册请求日志、异常处理、校验切面、参数处理器，以及默认 JsonMapper、RestTemplate 和 MVC 配置。
 - 自定义参数解析和统一返回由 `@EnableResolve` 控制；默认策略只处理返回值。
 - 登录与权限注解提供标记，业务必须实现并注册 `LoginFilter` / `AuthFilter`，才能执行认证与授权。
 - 默认 JSON 将 Long 输出为字符串，日期时间格式为 `yyyy-MM-dd HH:mm:ss`。

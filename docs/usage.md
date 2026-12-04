@@ -26,9 +26,9 @@
 ```java
 package example;
 
-import com.iminling.core.annotation.EnableResolve;
-import com.iminling.core.constant.ResolveStrategy;
-import com.iminling.core.page.PageModel;
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.constant.ResolveStrategy;
+import com.iminling.web.page.PageModel;
 import java.util.Map;
 import org.springframework.web.bind.annotation.*;
 
@@ -85,7 +85,7 @@ curl -X POST http://localhost:8080/items/books \
 ```java
 package example;
 
-import com.iminling.core.constant.ErrorCode;
+import com.iminling.web.constant.ErrorCode;
 
 public enum OrderError implements ErrorCode {
     STOCK_EMPTY(2001, "库存不足");
@@ -141,11 +141,11 @@ HTTP 状态和 JSON 中的 `code` 是两层信息，不能假设永远相等：
 ```java
 package example;
 
-import com.iminling.core.annotation.LoginRequired;
-import com.iminling.core.config.filter.LoginFilter;
-import com.iminling.core.constant.MessageCode;
-import com.iminling.core.exception.AuthorizeException;
-import com.iminling.core.util.ThreadContext;
+import com.iminling.web.annotation.LoginRequired;
+import com.iminling.web.config.filter.LoginFilter;
+import com.iminling.web.constant.MessageCode;
+import com.iminling.web.exception.AuthorizeException;
+import com.iminling.web.util.ThreadContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Set;
 import org.springframework.stereotype.Component;
@@ -186,10 +186,10 @@ public class DemoLoginFilter implements LoginFilter {
 ```java
 package example;
 
-import com.iminling.core.annotation.Authentication;
-import com.iminling.core.config.filter.AuthFilter;
-import com.iminling.core.exception.AuthorizeException;
-import com.iminling.core.util.ThreadContext;
+import com.iminling.web.annotation.Authentication;
+import com.iminling.web.config.filter.AuthFilter;
+import com.iminling.web.exception.AuthorizeException;
+import com.iminling.web.util.ThreadContext;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.Arrays;
 import org.springframework.stereotype.Component;
@@ -255,10 +255,10 @@ app:
 ```java
 package example;
 
-import com.iminling.core.annotation.EnableResolve;
-import com.iminling.core.annotation.Validate;
-import com.iminling.core.constant.ResolveStrategy;
-import com.iminling.core.validation.group.Create;
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.annotation.Validate;
+import com.iminling.web.constant.ResolveStrategy;
+import com.iminling.web.validation.group.Create;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.web.bind.annotation.*;
@@ -342,7 +342,7 @@ public final class HttpExample {
 
 业务应复用客户端，上例把创建过程放在方法内仅便于展示。证书重载 `okHttpSSLClientBuilder()` 支持文件路径或 InputStream：路径重载自动关闭文件流，InputStream 重载的生命周期由调用方管理。默认超时和按规则覆盖见[配置参考](configuration.md#http-默认值与超时规则)。
 
-core 的默认 RestTemplate 使用 OkHttp 请求工厂、UTF-8 String 转换器、JSON 和 text/plain JSON 转换器。HTTP 错误会被 `RestTemplateErrorHandler` 转成 RuntimeException，消息为解码后并 trim 的响应正文，而非默认的 HttpClientErrorException / HttpServerErrorException。
+web 模块的默认 RestTemplate 使用 OkHttp 请求工厂、UTF-8 String 转换器、JSON 和 text/plain JSON 转换器。HTTP 错误会被 `RestTemplateErrorHandler` 转成 RuntimeException，消息为解码后并 trim 的响应正文，而非默认的 HttpClientErrorException / HttpServerErrorException。
 
 ### 加解密与 ID
 
@@ -389,7 +389,7 @@ CBC 的 String 参数重载要求 data、key、iv 都是 Base64 编码；byte[] 
 ```java
 package example;
 
-import com.iminling.core.notice.SendNoticeService;
+import com.iminling.web.notice.SendNoticeService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
@@ -459,7 +459,7 @@ app:
 
 ```xml
 <conversionRule conversionWord="simpleEx"
-                class="com.iminling.core.log.SimplifiedThrowableConverter"/>
+                class="com.iminling.web.log.SimplifiedThrowableConverter"/>
 <property name="CONSOLE_LOG_PATTERN"
           value="%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n%simpleEx{com.example.}"/>
 ```

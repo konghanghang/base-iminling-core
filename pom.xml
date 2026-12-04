@@ -34,7 +34,7 @@
     </scm>
     <modules>
         <module>iminling-common</module>
-        <module>iminling-core</module>
+        <module>iminling-web</module>
         <module>iminling-redis</module>
     </modules>
     <properties>

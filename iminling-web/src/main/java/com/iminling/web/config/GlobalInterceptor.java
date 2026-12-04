@@ -1,0 +1,70 @@
+package com.iminling.web.config;
+
+import com.iminling.web.annotation.EnableResolve;
+import com.iminling.web.config.argument.*;
+import com.iminling.web.config.filter.Filter;
+import com.iminling.web.constant.ResolveStrategy;
+import com.iminling.web.constant.StringEnum;
+import com.iminling.web.exception.AuthorizeException;
+import com.iminling.web.util.*;
+
+import jakarta.servlet.http.*;
+
+import org.springframework.http.server.ServletServerHttpRequest;
+import org.springframework.web.method.HandlerMethod;
+import org.springframework.web.servlet.HandlerInterceptor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+public class GlobalInterceptor implements HandlerInterceptor {
+    private final DefaultRequestDataReader defaultRequestDataReader;
+    private final List<Filter> filters;
+    private final PathMatcher excludes;
+
+    public GlobalInterceptor(
+            DefaultRequestDataReader reader, List<Filter> filters, PathMatcher excludes) {
+        this.defaultRequestDataReader = reader;
+        this.filters = new ArrayList<>(filters);
+        this.excludes = excludes;
+    }
+
+    @Override
+    public boolean preHandle(
+            HttpServletRequest request, HttpServletResponse response, Object handler)
+            throws Exception {
+        if (!(handler instanceof HandlerMethod method) || excludes.match(request.getRequestURI()))
+            return true;
+        EnableResolve resolve = method.getMethodAnnotation(EnableResolve.class);
+        if (resolve == null) resolve = method.getBeanType().getAnnotation(EnableResolve.class);
+        if (resolve != null
+                && (resolve.value() == ResolveStrategy.ALL
+                        || resolve.value() == ResolveStrategy.ARGUMENTS)) {
+            var message = new ServletServerHttpRequest(request);
+            var wrapper = new RequestDataWrapper(false);
+            request.setAttribute(StringEnum.REQUEST_DATA_KEY.getDesc(), wrapper);
+            if (defaultRequestDataReader.canRead(message)) {
+                wrapper.setCanRead(true);
+                wrapper.parseJsonNode(defaultRequestDataReader.read(message, method));
+            }
+        }
+        for (Filter filter : filters) {
+            try {
+                filter.doFilter(method, request);
+            } catch (AuthorizeException error) {
+                ResponseWriter.write(response, error);
+                return false;
+            }
+        }
+        return true;
+    }
+
+    @Override
+    public void afterCompletion(
+            HttpServletRequest request,
+            HttpServletResponse response,
+            Object handler,
+            Exception error) {
+        ThreadContext.clear();
+    }
+}

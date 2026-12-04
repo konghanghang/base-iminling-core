@@ -77,11 +77,11 @@ error.notice.user=ops-user-1,ops-user-2
 
 ## 自动配置与 Bean 覆盖
 
-注册入口为 core 的 [AutoConfiguration.imports](../iminling-core/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 与 redis 模块的 [AutoConfiguration.imports](../iminling-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
+注册入口为 web 模块的 [AutoConfiguration.imports](../iminling-web/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 与 redis 模块的 [AutoConfiguration.imports](../iminling-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
 
 | 自动配置 | 条件 | 注册内容与覆盖边界 |
 | --- | --- | --- |
-| `CoreBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
+| `WebBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
 | `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
@@ -89,7 +89,7 @@ error.notice.user=ops-user-1,ops-user-2
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
 
-core 对 JsonMapper、RestTemplate 等基础 Bean 的默认实现，可以通过业务提供同类型 Bean 覆盖。`GlobalArgumentBeanPostProcessor` 还会在已有 `GlobalArgumentResolverConfig` 时退让，避免这两种注册方式同时生效。
+web 模块对 JsonMapper、RestTemplate 等基础 Bean 的默认实现，可以通过业务提供同类型 Bean 覆盖。`GlobalArgumentBeanPostProcessor` 还会在已有 `GlobalArgumentResolverConfig` 时退让，避免这两种注册方式同时生效。
 
 MyBatis 的 `MybatisPlusInterceptor` 和 `MetaObjectHandler` 支持同类型 Bean 覆盖。业务自己提供 `MybatisPlusInterceptor` 后，需要自行加入分页插件；本库不会再向业务拦截器补装它。Map 的 `ConfigurationCustomizer`、SQL 日志和热加载不能都按“同类型 Bean 自动退让”理解，详见[可选集成](integrations.md)。
 
@@ -131,7 +131,7 @@ public class JsonConfiguration {
 | 业务过滤器顺序 | 先登录过滤器，再权限过滤器；同组 Bean 由 Spring 排序，跨组不按 `getOrder()` 混排 |
 | 排除路径 | 日志排除与业务拦截器排除分别配置，默认值均为 `/error`、`/do_not_delete/*`、`/fonts/**`、`/css/**`、`/actuator/**`、`/webjars/**` 及常见静态资源后缀 |
 
-`corsFilter` 没有 `@ConditionalOnMissingBean`，因此不能简单再声明同名 Bean 并期望本库退让。若应用完全接管 MVC，可通过 Spring Boot 标准配置排除 `com.iminling.core.config.CustomizeMvcAutoConfiguration`，再自行注册所需的拦截器、消息转换与 CORS；排除这一配置会同时移除它承担的其他 MVC 设置。默认 JsonMapper、异常处理等还由 Core 配置提供。
+`corsFilter` 没有 `@ConditionalOnMissingBean`，因此不能简单再声明同名 Bean 并期望本库退让。若应用完全接管 MVC，可通过 Spring Boot 标准配置排除 `com.iminling.web.config.CustomizeMvcAutoConfiguration`，再自行注册所需的拦截器、消息转换与 CORS；排除这一配置会同时移除它承担的其他 MVC 设置。默认 JsonMapper、异常处理等仍由 `WebBeanAutoConfiguration` 提供。
 
 ## HTTP 默认值与超时规则
 
