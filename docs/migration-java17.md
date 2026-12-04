@@ -131,7 +131,7 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 - core 默认 CORS、内容协商和消息转换设置与业务原有 MVC 配置是否一致，见[配置参考](configuration.md#默认-web-行为)。
 - MyBatis 真实查询、分页、填充和现有 customizer；Feign 服务发现、返回解包、超时和业务失败码处理。
 
-`filters.log` 常量已删除，请求日志改用 `app.log.request.*` 配置；`LogUtils` 已删除，`CustomizeGlobalFilter` 构造时需要传入 `RequestLogPolicy`。`application.rest.timeout.enable` 与固定的 GET `/index` 超时规则已删除，`UrlProperties` 由 `app.http.timeout.rules` 取代；`EnhanceRestTemplate` 构造参数改为 OkHttpClient 与 `HttpTimeoutMatcher`，`CustomizeFeignClient` 增加 `HttpTimeoutMatcher` 参数；`GlobalSpringErrorHandler` 改为接收 `ErrorNotifier`；`GlobalExceptionHandler` 构造时需要 `ErrorNotifier`、`ErrorProperties` 和堆栈渲染函数。
+`filters.log` 常量已删除，请求日志改用 `app.log.request.*` 配置；`LogUtils` 已删除，`CustomizeGlobalFilter` 构造时需要传入 `RequestLogPolicy`；`RequestLog.wrap` / `ResponseLog.wrap` 增加 `RequestLogPolicy` 参数；`GlobalInterceptor` 的第三个构造参数由 `ConfigurableEnvironment` 改为排除路径 `PathMatcher`。`application.rest.timeout.enable` 与固定的 GET `/index` 超时规则已删除，`UrlProperties` 由 `app.http.timeout.rules` 取代；`EnhanceRestTemplate` 构造参数改为 OkHttpClient 与 `HttpTimeoutMatcher`，`CustomizeFeignClient` 增加 `HttpTimeoutMatcher` 参数；`GlobalSpringErrorHandler` 改为接收 `ErrorNotifier`；`GlobalExceptionHandler` 构造时需要 `ErrorNotifier`、`ErrorProperties` 和堆栈渲染函数。
 
 ## 验证入口
 

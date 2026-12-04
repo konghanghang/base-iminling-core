@@ -242,6 +242,9 @@ app:
 - 业务代码可以用 `ContextHolder.get()` / `put()` 读写上下文；只有 `headers` 中声明的键会被默认实现透传。
 - 跨线程：`ContextSnapshot.capture().wrap(task)` 包装 Runnable / Callable；开启 `async` 且没有业务 TaskDecorator 时，本库注册的 TaskDecorator 会作用于 Spring Boot 自动配置的异步执行器。
 - 扩展：实现 `ContextPropagator` 并注册为 Bean，可自定义请求头与上下文的转换，例如编码或改名。
+- 出站透传不区分目标主机，调用第三方接口时同样会带上这些请求头；不希望外发的信息不要放进 `headers`，或为外部调用使用不带该拦截器的客户端。
+- 含控制字符或非 ASCII 字符的值不会写入出站请求头。
+- MDC 只在请求线程中设置，请求结束后恢复为进入前的值；TaskDecorator 只传递 `ContextHolder`，不传递 MDC。
 
 入站请求头不做校验，必须由网关剥离外部请求中伪造的同名头。`ContextHolder` 与 `ThreadContext` 相互独立，`ThreadContext` 的行为不变。
 
@@ -403,7 +406,7 @@ public class NoticeService implements SendNoticeService {
 }
 ```
 
-接收人配置形式见[配置参考](configuration.md#基础配置示例)。
+接收人配置形式见[配置参考](configuration.md#基础配置示例)。`TelegramRobotApi.sendMessage(token, chatId, content)` 是可手动调用的 HTTP 工具，没有自动作为 SendNoticeService 注册；凭据由业务提供，当前方法也没有将 Telegram 响应内容映射成业务成功/失败结果。
 
 ### Web 未处理异常
 
@@ -435,7 +438,7 @@ app:
       token: ${DEBUG_TOKEN}
 ```
 
-请求头与令牌一致时，兜底异常响应的 `message` 为异常类型和消息，`data` 为堆栈文本（受精简堆栈配置影响）；HTTP 状态和 `code` 仍为 500。令牌为空时该功能不生效。令牌应通过环境变量或密钥管理注入，生产环境不建议长期开启。
+请求头与令牌一致时，兜底异常响应的 `message` 为异常类型和消息，`data` 为堆栈文本（受精简堆栈配置影响）；HTTP 状态和 `code` 仍为 500。令牌为空时该功能不生效。令牌应通过环境变量或密钥管理注入，生产环境不建议长期开启。开启后，请求日志会自动以掩码输出该请求头。
 
 ### 精简堆栈
 
@@ -459,4 +462,4 @@ app:
                 class="com.iminling.core.log.SimplifiedThrowableConverter"/>
 <property name="CONSOLE_LOG_PATTERN"
           value="%d{HH:mm:ss.SSS} %-5level %logger{36} - %msg%n%simpleEx{com.example.}"/>
-````TelegramRobotApi.sendMessage(token, chatId, content)` 是可手动调用的 HTTP 工具，没有自动作为 SendNoticeService 注册；凭据由业务提供，当前方法也没有将 Telegram 响应内容映射成业务成功/失败结果。
+```

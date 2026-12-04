@@ -80,6 +80,18 @@ class HttpTimeoutRuleTest {
                         () -> template.getForObject(url + "/slow", String.class));
         assertInstanceOf(SocketTimeoutException.class, error.getCause());
 
+        var intercepted = new java.util.concurrent.atomic.AtomicInteger();
+        template.getInterceptors()
+                .add(
+                        (request, body, execution) -> {
+                            intercepted.incrementAndGet();
+                            return execution.execute(request, body);
+                        });
+        assertThrows(
+                ResourceAccessException.class,
+                () -> template.getForObject(url + "/slow", String.class));
+        assertEquals(1, intercepted.get());
+
         var other =
                 new EnhanceRestTemplate(
                         OkHttpUtils.okHttpClientBuilder().build(),

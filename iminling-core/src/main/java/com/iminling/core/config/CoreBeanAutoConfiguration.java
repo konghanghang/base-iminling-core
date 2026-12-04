@@ -55,8 +55,11 @@ public class CoreBeanAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public CustomizeGlobalFilter customizeGlobalFilter(RequestLogProperties properties) {
-        return new CustomizeGlobalFilter(new RequestLogPolicy(properties));
+    public CustomizeGlobalFilter customizeGlobalFilter(
+            RequestLogProperties properties, ErrorProperties errors) {
+        var debug = errors.getDebug();
+        List<String> masks = debug.isEnabled() ? List.of(debug.getHeader()) : List.of();
+        return new CustomizeGlobalFilter(new RequestLogPolicy(properties, masks));
     }
 
     @Bean

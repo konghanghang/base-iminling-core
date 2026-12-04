@@ -43,14 +43,21 @@ public class ErrorNotifier {
         if (!environment.getProperty("errorHandler.enable", Boolean.class, false)) return;
         List<?> users = environment.getProperty("error.notice.user", List.class);
         if (users == null || users.isEmpty()) return;
+        String key = key(error);
         int suppressed = 0;
         if (windows != null) {
-            suppressed = admit(key(error));
+            suppressed = admit(key);
             if (suppressed < 0) return;
         }
         String content = content(title, error, suppressed);
-        for (SendNoticeService service : services)
-            for (Object user : users) service.sendNotice(String.valueOf(user), content);
+        try {
+            for (SendNoticeService service : services)
+                for (Object user : users) service.sendNotice(String.valueOf(user), content);
+        } catch (RuntimeException sendError) {
+            // 发送失败不占用抑制窗口，下次同类异常仍会尝试通知
+            if (windows != null) windows.invalidate(key);
+            throw sendError;
+        }
     }
 
     // 返回 -1 表示窗口内重复，否则返回上个窗口被抑制的次数

@@ -3,6 +3,7 @@ package com.iminling.core.log;
 import com.iminling.core.util.PathMatcher;
 
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -18,7 +19,12 @@ public class RequestLogPolicy {
     private final Set<String> maskHeaders;
     private final int maxBodyLength;
 
-    public RequestLogPolicy(RequestLogProperties properties) {
+    /**
+     * @param extraMaskHeaders 除配置外额外需要脱敏的头，例如调试令牌头
+     */
+    public RequestLogPolicy(RequestLogProperties properties, Collection<String> extraMaskHeaders) {
+        if (properties.getMaxBodyLength() < 0)
+            throw new IllegalArgumentException("app.log.request.max-body-length 不能小于 0");
         enabled = properties.isEnabled();
         excludes =
                 new PathMatcher(
@@ -26,7 +32,8 @@ public class RequestLogPolicy {
                         Set.copyOf(properties.getExcludeSuffixes()));
         methods = upper(properties.getMethods());
         ignoreHeaders = lower(properties.getIgnoreHeaders());
-        maskHeaders = lower(properties.getMaskHeaders());
+        maskHeaders = new HashSet<>(lower(properties.getMaskHeaders()));
+        maskHeaders.addAll(lower(extraMaskHeaders));
         maxBodyLength = properties.getMaxBodyLength();
     }
 

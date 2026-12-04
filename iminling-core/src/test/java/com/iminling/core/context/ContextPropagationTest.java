@@ -110,6 +110,34 @@ class ContextPropagationTest {
     }
 
     @Test
+    void skipsNonAsciiValuesAndRestoresOuterMdc() {
+        runner.withPropertyValues(
+                        "app.context.enabled=true",
+                        "app.context.headers=X-Tenant,X-Secret",
+                        "app.context.mdc=true")
+                .run(
+                        context -> {
+                            var mvc =
+                                    MockMvcBuilders.webAppContextSetup(context)
+                                            .addFilters(context.getBean(ContextFilter.class))
+                                            .build();
+                            MDC.put("X-Tenant", "outer");
+                            try {
+                                mvc.perform(
+                                                get("/proxy")
+                                                        .header("X-Tenant", "t-1")
+                                                        .header("X-Secret", "\u00e9"))
+                                        .andExpect(status().isOk())
+                                        .andExpect(content().string("t-1|null"));
+                                assertEquals("outer", MDC.get("X-Tenant"));
+                                assertNull(MDC.get("X-Secret"));
+                            } finally {
+                                MDC.clear();
+                            }
+                        });
+    }
+
+    @Test
     void disabledByDefault() {
         runner.run(
                 context -> {

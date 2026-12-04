@@ -47,6 +47,28 @@ class ErrorNotifierTest {
         assertTrue(sent.get(5).endsWith("上个抑制窗口内另有 2 次相同异常未通知"));
     }
 
+    @Test
+    void failedSendDoesNotOccupySuppressWindow() {
+        var environment =
+                new MockEnvironment()
+                        .withProperty("errorHandler.enable", "true")
+                        .withProperty("error.notice.user", "u1");
+        int[] attempts = {0};
+        var notifier =
+                new ErrorNotifier(
+                        environment,
+                        List.of(
+                                (user, content) -> {
+                                    if (attempts[0]++ == 0) throw new IllegalStateException("down");
+                                }),
+                        Throwable::toString,
+                        Duration.ofMinutes(1));
+        assertThrows(IllegalStateException.class, () -> notifier.notify(null, sameError()));
+        notifier.notify(null, sameError());
+        notifier.notify(null, sameError());
+        assertEquals(2, attempts[0]);
+    }
+
     private static IllegalStateException sameError() {
         var error = new IllegalStateException("x");
         error.setStackTrace(

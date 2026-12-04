@@ -9,7 +9,7 @@ import java.util.List;
 class RequestLogPolicyTest {
     @Test
     void defaultsMatchPreviousRules() {
-        var policy = new RequestLogPolicy(new RequestLogProperties());
+        var policy = new RequestLogPolicy(new RequestLogProperties(), List.of());
         assertTrue(policy.shouldLog("post", "/api/items"));
         assertFalse(policy.shouldLog("PATCH", "/api/items"));
         assertFalse(policy.shouldLog("GET", "/actuator/health"));
@@ -26,13 +26,18 @@ class RequestLogPolicyTest {
         properties.setExcludePaths(List.of("/internal/**"));
         properties.setMaskHeaders(List.of("Authorization"));
         properties.setMaxBodyLength(3);
-        var policy = new RequestLogPolicy(properties);
+        var policy = new RequestLogPolicy(properties, List.of("X-Debug-Token"));
         assertTrue(policy.shouldLog("PATCH", "/actuator/health"));
         assertFalse(policy.shouldLog("PATCH", "/internal/x"));
         assertEquals("******", policy.headerValue("authorization", "Bearer x"));
         assertEquals("abc", policy.truncate("abcdef"));
+        assertEquals("******", policy.headerValue("x-debug-token", "secret"));
 
         properties.setEnabled(false);
-        assertFalse(new RequestLogPolicy(properties).shouldLog("PATCH", "/api"));
+        assertFalse(new RequestLogPolicy(properties, List.of()).shouldLog("PATCH", "/api"));
+
+        properties.setMaxBodyLength(-1);
+        assertThrows(
+                IllegalArgumentException.class, () -> new RequestLogPolicy(properties, List.of()));
     }
 }

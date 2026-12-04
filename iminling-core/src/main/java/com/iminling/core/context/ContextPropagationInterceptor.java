@@ -27,8 +27,14 @@ public class ContextPropagationInterceptor implements Interceptor {
                         propagator.inject(
                                 context,
                                 (name, value) -> {
-                                    if (request.header(name) == null) builder.header(name, value);
+                                    if (request.header(name) == null && isVisibleAscii(value))
+                                        builder.header(name, value);
                                 }));
         return chain.proceed(builder.build());
+    }
+
+    // OkHttp 拒绝控制字符与非 ASCII 头部值，这类值不透传以免整次调用失败
+    private static boolean isVisibleAscii(String value) {
+        return value.chars().allMatch(c -> c == '\t' || (c >= 0x20 && c < 0x7f));
     }
 }

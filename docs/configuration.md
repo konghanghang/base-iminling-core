@@ -21,8 +21,8 @@
 | `app.log.request.exclude-suffixes` | 后缀列表，见下文默认值 | 不输出日志的后缀，直接按 `endsWith` 判断 |
 | `app.log.request.methods` | 列表，`GET, POST, PUT, DELETE` | 输出日志的请求方法 |
 | `app.log.request.ignore-headers` | 列表，常见浏览器头 | 不输出的请求/响应头，不区分大小写 |
-| `app.log.request.mask-headers` | 列表，空 | 输出时以 `******` 替换值的请求/响应头，建议加入 `Authorization` |
-| `app.log.request.max-body-length` | 整数，`500` | 响应日志中请求体、响应体各保留的字符数 |
+| `app.log.request.mask-headers` | 列表，空 | 输出时以 `******` 替换值的请求/响应头，建议加入 `Authorization`；开启调试详情时自动包含调试令牌头 |
+| `app.log.request.max-body-length` | 整数，`500` | 响应日志中请求体、响应体各保留的字符数，不能小于 0 |
 | `app.web.interceptor.exclude-paths` | Ant 路径列表，与日志默认值相同 | 不经过本库参数预读及业务登录/权限过滤器的路径 |
 | `app.web.interceptor.exclude-suffixes` | 后缀列表，与日志默认值相同 | 同上，按后缀判断 |
 | `app.context.enabled` | 布尔，`false` | 启用跨服务上下文传播，见[功能与用法](usage.md#跨服务上下文传播) |
@@ -167,7 +167,7 @@ app:
 | `method` | HTTP 方法，不区分大小写 |
 | `connect` / `read` / `write` | Duration；未设置的项沿用客户端原值。`write` 只对 RestTemplate 生效 |
 
-规则按声明顺序匹配，未设置的条件不参与匹配，取第一条命中的规则；未命中的请求保持原超时。RestTemplate 为命中的规则派生 OkHttp 客户端，与默认客户端共享连接池和拦截器；Feign 替换本次请求的 `Request.Options`，未命中时仍使用 `spring.cloud.openfeign.client.config` 等原有设置。规则在启动时绑定，运行期修改配置不会刷新。业务自行提供 RestTemplate 或 Feign Client Bean 时，本规则不作用于这些 Bean。
+规则按声明顺序匹配，未设置的条件不参与匹配，取第一条命中的规则；未命中的请求保持原超时。RestTemplate 为命中的规则派生 OkHttp 客户端，与默认客户端共享连接池和拦截器；业务添加的 `ClientHttpRequestInterceptor` 对命中规则的请求同样生效。Feign 替换本次请求的 `Request.Options`，未命中时仍使用 `spring.cloud.openfeign.client.config` 等原有设置。规则在启动时绑定，运行期修改配置不会刷新。业务自行提供 RestTemplate 或 Feign Client Bean 时，本规则不作用于这些 Bean。
 
 ## 未实现的配置能力
 
