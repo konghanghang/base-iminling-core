@@ -12,6 +12,7 @@ import com.iminling.core.constant.ErrorCode;
 import com.iminling.core.constant.ResolveStrategy;
 import com.iminling.core.exception.AuthorizeException;
 import com.iminling.core.exception.BizException;
+import com.iminling.core.notice.SendNoticeService;
 import com.iminling.core.util.ThreadContext;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,6 +29,8 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.config.annotation.EnableWebMvc;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 
 class MigrationWebTest {
@@ -124,6 +127,12 @@ class MigrationWebTest {
             throw new BizException(OrderError.STOCK_EMPTY);
         }
 
+        @GetMapping("/boom")
+        @EnableResolve
+        public String boom() {
+            throw new IllegalStateException("boom detail");
+        }
+
         @PostMapping("/validate")
         @EnableResolve(ResolveStrategy.ALL)
         @Validate
@@ -197,6 +206,48 @@ class MigrationWebTest {
                         context -> {
                             MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
                             mvc.perform(get("/denied")).andExpect(status().isOk());
+                        });
+    }
+
+    @Test
+    void notifiesUnhandledErrorsAndShowsDetailOnlyWithDebugToken() {
+        List<String> sent = new ArrayList<>();
+        runner.withBean(SendNoticeService.class, () -> (user, content) -> sent.add(content))
+                .withPropertyValues(
+                        "errorHandler.enable=true",
+                        "error.notice.user=u1",
+                        "app.error.notice.web=true",
+                        "app.error.debug.enabled=true",
+                        "app.error.debug.token=secret")
+                .run(
+                        context -> {
+                            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+                            mvc.perform(get("/boom"))
+                                    .andExpect(status().isInternalServerError())
+                                    .andExpect(jsonPath("$.message").value("系统异常"))
+                                    .andExpect(jsonPath("$.data").doesNotExist());
+                            mvc.perform(get("/boom").header("X-Debug-Token", "wrong"))
+                                    .andExpect(jsonPath("$.message").value("系统异常"));
+                            mvc.perform(get("/boom").header("X-Debug-Token", "secret"))
+                                    .andExpect(
+                                            jsonPath("$.message")
+                                                    .value(
+                                                            "java.lang.IllegalStateException: boom detail"))
+                                    .andExpect(jsonPath("$.data").isString());
+                            assertEquals(3, sent.size());
+                            assertTrue(sent.get(0).startsWith("GET /boom\njava.lang.IllegalStateException"));
+                        });
+        runner.withBean(SendNoticeService.class, () -> (user, content) -> sent.add(content))
+                .withPropertyValues(
+                        "errorHandler.enable=true",
+                        "error.notice.user=u1",
+                        "app.error.debug.enabled=true")
+                .run(
+                        context -> {
+                            MockMvc mvc = MockMvcBuilders.webAppContextSetup(context).build();
+                            mvc.perform(get("/boom").header("X-Debug-Token", ""))
+                                    .andExpect(jsonPath("$.message").value("系统异常"));
+                            assertEquals(3, sent.size());
                         });
     }
 

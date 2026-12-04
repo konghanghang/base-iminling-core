@@ -4,6 +4,7 @@ import com.iminling.common.json.JsonUtil;
 import com.iminling.core.config.value.ResultModel;
 import com.iminling.core.constant.MessageCode;
 import com.iminling.core.exception.*;
+import com.iminling.core.notice.ErrorNotifier;
 
 import jakarta.servlet.http.*;
 import jakarta.validation.ValidationException;
@@ -17,12 +18,27 @@ import org.springframework.web.bind.annotation.*;
 import org.springframework.web.servlet.NoHandlerFoundException;
 import org.springframework.web.servlet.resource.NoResourceFoundException;
 
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.util.LinkedHashMap;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
     private static final Logger LOG = LoggerFactory.getLogger(GlobalExceptionHandler.class);
+    private final ErrorNotifier notifier;
+    private final ErrorProperties properties;
+    private final Function<Throwable, String> renderer;
+
+    public GlobalExceptionHandler(
+            ErrorNotifier notifier,
+            ErrorProperties properties,
+            Function<Throwable, String> renderer) {
+        this.notifier = notifier;
+        this.properties = properties;
+        this.renderer = renderer;
+    }
 
     @ExceptionHandler(BindException.class)
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
@@ -84,6 +100,31 @@ public class GlobalExceptionHandler {
     @ResponseStatus(HttpStatus.INTERNAL_SERVER_ERROR)
     public ResultModel<?> exceptionHandler(Exception error, HttpServletRequest request) {
         LOG.error("Exception, url:{}", request.getRequestURI(), error);
-        return ResultModel.fail(MessageCode.RESULT_FAIL);
+        if (properties.getNotice().isWeb()) sendNotice(error, request);
+        if (!debugRequested(request)) return ResultModel.fail(MessageCode.RESULT_FAIL);
+        ResultModel<Object> result = ResultModel.fail(error.toString());
+        result.setData(renderer.apply(error));
+        return result;
+    }
+
+    // 通知失败不影响响应
+    private void sendNotice(Exception error, HttpServletRequest request) {
+        try {
+            notifier.notify(request.getMethod() + " " + request.getRequestURI(), error);
+        } catch (RuntimeException noticeError) {
+            LOG.warn("Failed to send error notice, url:{}", request.getRequestURI(), noticeError);
+        }
+    }
+
+    // 仅在开启且配置了非空令牌时，按常量时间比较请求头
+    private boolean debugRequested(HttpServletRequest request) {
+        ErrorProperties.Debug debug = properties.getDebug();
+        if (!debug.isEnabled() || debug.getToken() == null || debug.getToken().isBlank())
+            return false;
+        String value = request.getHeader(debug.getHeader());
+        return value != null
+                && MessageDigest.isEqual(
+                        value.getBytes(StandardCharsets.UTF_8),
+                        debug.getToken().getBytes(StandardCharsets.UTF_8));
     }
 }

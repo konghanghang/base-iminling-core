@@ -33,7 +33,12 @@
 | `app.stack-trace.simplify.include` | 前缀列表，空 | 始终保留的类名前缀 |
 | `app.stack-trace.simplify.exclude` | 前缀列表，常见框架前缀 | 丢弃的类名前缀，配置后替换默认值 |
 | `app.stack-trace.simplify.max-frames` | 整数，`0` | 每层异常最多输出帧数，0 不限制 |
-| `errorHandler.enable` | 布尔，`false` | 允许本库的定时任务错误处理器调用通知服务；关闭时仍记录错误日志 |
+| `app.notice.suppress-window` | Duration，`0` | 相同异常的通知抑制窗口，0 不抑制；对定时任务与 Web 通知都生效 |
+| `app.error.notice.web` | 布尔，`false` | Web 兜底处理的未知异常发送错误通知 |
+| `app.error.debug.enabled` | 布尔，`false` | 允许凭令牌在响应中返回异常详情 |
+| `app.error.debug.header` | 字符串，`X-Debug-Token` | 携带令牌的请求头 |
+| `app.error.debug.token` | 字符串，未配置 | 调试令牌，为空时调试详情不生效 |
+| `errorHandler.enable` | 布尔，`false` | 错误通知总开关，作用于定时任务与 Web 异常通知；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
 ### 基础配置示例

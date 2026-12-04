@@ -124,7 +124,7 @@ HTTP 状态和 JSON 中的 `code` 是两层信息，不能假设永远相等：
 | `BizException` | 500 | 有 ErrorCode 时使用它，否则为默认失败 code 500 和异常消息 |
 | 参数绑定、缺少请求参数、Bean 校验异常 | 500 | `code=500`，message 为校验信息 |
 | 找不到 Handler 或静态资源 | 404 | `code=404`，message 包含路径 |
-| 其他 Exception | 500 | 默认系统异常，详细异常写入日志 |
+| 其他 Exception | 500 | 默认系统异常，详细异常写入日志；可选发送错误通知或凭调试令牌返回详情，见[错误通知](#错误通知) |
 
 这是当前实现的协议，不是把所有参数错误归为 HTTP 400。消费方应同时检查 HTTP 状态和返回体。
 
@@ -377,11 +377,11 @@ CBC 的 String 参数重载要求 data、key、iv 都是 Base64 编码；byte[] 
 
 日期、文件、图片/验证码、Map、数值工具的具体签名以源码和 Javadoc 为准，避免复制一份容易失真的完整方法列表。
 
-## 定时任务错误通知
+## 错误通知
 
 使用 Spring 的 `@EnableScheduling`，且没有业务 TaskScheduler Bean 时，本库会提供带 GlobalSpringErrorHandler 的 ThreadPoolTaskScheduler。已有 TaskScheduler 时，本库退让，不会把错误处理器自动安装到业务调度器上。
 
-通知需要同时满足：`errorHandler.enable=true`、配置接收人，并且存在业务实现的 SendNoticeService Bean。错误首先记录日志，再逐个调用服务与接收人。
+通知需要同时满足：`errorHandler.enable=true`、配置接收人，并且存在业务实现的 SendNoticeService Bean。错误首先记录日志，再逐个调用服务与接收人。定时任务与 Web 异常共用同一个 `ErrorNotifier` Bean，业务可以注入它发送自己的异常通知，或提供同类型 Bean 替换。
 
 ```java
 package example;
@@ -404,6 +404,38 @@ public class NoticeService implements SendNoticeService {
 ```
 
 接收人配置形式见[配置参考](configuration.md#基础配置示例)。
+
+### Web 未处理异常
+
+`app.error.notice.web=true` 时，兜底处理的未知异常也会发送通知，正文首行为请求方法和路径。通知失败只记录 WARN 日志，不影响响应。BizException、鉴权、参数校验等已处理异常不发送通知。
+
+### 抑制重复通知
+
+`app.notice.suppress-window` 大于 0 时，同一异常类型且首帧相同的异常在窗口内只通知一次；窗口过后的下一次通知末尾附带上个窗口被抑制的次数。抑制状态保存在本机内存，多实例各自计数。默认 0，不抑制。
+
+```yaml
+app:
+  notice:
+    suppress-window: 10m
+  error:
+    notice:
+      web: true
+```
+
+### 调试详情
+
+排查问题时，可以让携带正确令牌的请求直接返回异常详情：
+
+```yaml
+app:
+  error:
+    debug:
+      enabled: true
+      header: X-Debug-Token
+      token: ${DEBUG_TOKEN}
+```
+
+请求头与令牌一致时，兜底异常响应的 `message` 为异常类型和消息，`data` 为堆栈文本（受精简堆栈配置影响）；HTTP 状态和 `code` 仍为 500。令牌为空时该功能不生效。令牌应通过环境变量或密钥管理注入，生产环境不建议长期开启。
 
 ### 精简堆栈
 

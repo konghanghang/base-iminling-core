@@ -11,6 +11,9 @@ import com.iminling.core.config.value.GlobalReturnValueHandler;
 import com.iminling.core.context.ContextPropagationInterceptor;
 import com.iminling.core.log.RequestLogPolicy;
 import com.iminling.core.log.RequestLogProperties;
+import com.iminling.core.notice.ErrorNotifier;
+import com.iminling.core.notice.NoticeProperties;
+import com.iminling.core.notice.SendNoticeService;
 import com.iminling.core.notice.StackTraceProperties;
 import com.iminling.core.util.PathMatcher;
 
@@ -39,7 +42,9 @@ import java.util.Set;
     RequestLogProperties.class,
     InterceptorProperties.class,
     HttpTimeoutProperties.class,
-    StackTraceProperties.class
+    StackTraceProperties.class,
+    NoticeProperties.class,
+    ErrorProperties.class
 })
 public class CoreBeanAutoConfiguration {
     @Bean
@@ -56,8 +61,23 @@ public class CoreBeanAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
-    public GlobalExceptionHandler globalExceptionHandler() {
-        return new GlobalExceptionHandler();
+    public ErrorNotifier errorNotifier(
+            ConfigurableEnvironment environment,
+            ObjectProvider<SendNoticeService> services,
+            StackTraceProperties stackTrace,
+            NoticeProperties notice) {
+        return new ErrorNotifier(
+                environment,
+                services.orderedStream().toList(),
+                stackTrace.renderer(),
+                notice.getSuppressWindow());
+    }
+
+    @Bean
+    @ConditionalOnMissingBean
+    public GlobalExceptionHandler globalExceptionHandler(
+            ErrorNotifier notifier, ErrorProperties properties, StackTraceProperties stackTrace) {
+        return new GlobalExceptionHandler(notifier, properties, stackTrace.renderer());
     }
 
     @Bean

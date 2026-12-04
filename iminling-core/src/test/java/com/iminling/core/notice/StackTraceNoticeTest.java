@@ -12,6 +12,7 @@ import com.iminling.core.log.SimplifiedThrowableConverter;
 import org.junit.jupiter.api.Test;
 import org.springframework.mock.env.MockEnvironment;
 
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -32,11 +33,13 @@ class StackTraceNoticeTest {
                         .withProperty("errorHandler.enable", "true")
                         .withProperty("error.notice.user", "u1");
         List<String> sent = new ArrayList<>();
-        new GlobalSpringErrorHandler(
+        var notifier =
+                new ErrorNotifier(
                         environment,
                         List.of((user, content) -> sent.add(content)),
-                        properties.renderer())
-                .handleError(error());
+                        properties.renderer(),
+                        Duration.ZERO);
+        new GlobalSpringErrorHandler(notifier).handleError(error());
         return sent;
     }
 
