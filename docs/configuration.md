@@ -25,6 +25,10 @@
 | `app.log.request.max-body-length` | 整数，`500` | 响应日志中请求体、响应体各保留的字符数 |
 | `app.web.interceptor.exclude-paths` | Ant 路径列表，与日志默认值相同 | 不经过本库参数预读及业务登录/权限过滤器的路径 |
 | `app.web.interceptor.exclude-suffixes` | 后缀列表，与日志默认值相同 | 同上，按后缀判断 |
+| `app.context.enabled` | 布尔，`false` | 启用跨服务上下文传播，见[功能与用法](usage.md#跨服务上下文传播) |
+| `app.context.headers` | 列表，空 | 透传的请求头白名单 |
+| `app.context.mdc` | 布尔，`false` | 将上下文写入 MDC |
+| `app.context.async` | 布尔，`false` | 注册传递上下文的 TaskDecorator；已有业务 TaskDecorator 时退让 |
 | `errorHandler.enable` | 布尔，`false` | 允许本库的定时任务错误处理器调用通知服务；关闭时仍记录错误日志 |
 | `error.notice.user` | 逗号分隔字符串，未配置 | 通知接收人。当前直接用 Environment 转成 List，不按配置属性对象绑定；推荐使用字符串形式 |
 
@@ -67,6 +71,7 @@ error.notice.user=ops-user-1,ops-user-2
 | --- | --- | --- |
 | `CoreBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
+| `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、Map 包装配置，以及受配置项控制的 SQL 日志和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
 

@@ -224,6 +224,27 @@ Controller 方法可标记 `@Authentication(roles = {}, permissions = {"item:rea
 
 请求过滤器在 finally 中清理上下文，MVC 拦截器在完成时也清理。它使用普通 ThreadLocal，不自动传播到线程池、`@Async` 或其他异步任务；这些任务应显式接收所需数据。脱离 HTTP 请求直接调用这些方法时，应由调用方在 finally 中 `clear()`。
 
+### 跨服务上下文传播
+
+需要在服务间透传租户、请求 ID 等字符串信息时，开启上下文传播：
+
+```yaml
+app:
+  context:
+    enabled: true
+    headers: [X-Request-Id, X-Tenant]
+    mdc: true
+    async: true
+```
+
+- 入站：`ContextFilter` 读取 `headers` 中的请求头写入 `ContextHolder`，请求结束后清理；开启 `mdc` 时同时以请求头名为键写入 MDC。
+- 出站：默认 RestTemplate 和本库 Feign Client 共用的 OkHttp 客户端会带上这些请求头；调用方已显式设置的同名头不覆盖。业务自行提供的 RestTemplate、Feign Client 或 OkHttpClient 需自行加入 `ContextPropagationInterceptor` Bean。
+- 业务代码可以用 `ContextHolder.get()` / `put()` 读写上下文；只有 `headers` 中声明的键会被默认实现透传。
+- 跨线程：`ContextSnapshot.capture().wrap(task)` 包装 Runnable / Callable；开启 `async` 且没有业务 TaskDecorator 时，本库注册的 TaskDecorator 会作用于 Spring Boot 自动配置的异步执行器。
+- 扩展：实现 `ContextPropagator` 并注册为 Bean，可自定义请求头与上下文的转换，例如编码或改名。
+
+入站请求头不做校验，必须由网关剥离外部请求中伪造的同名头。`ContextHolder` 与 `ThreadContext` 相互独立，`ThreadContext` 的行为不变。
+
 ## 参数校验
 
 将 `@Validate` 放在由 Spring 管理的 Controller 方法上，配合 `jakarta.validation` 注解使用。切面会先校验方法参数本身的约束，再对非 null 参数对象执行 Bean 校验。嵌套对象需要 Jakarta `@Valid` 才会级联。

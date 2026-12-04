@@ -8,10 +8,12 @@ import com.iminling.core.config.exception.*;
 import com.iminling.core.config.filter.*;
 import com.iminling.core.config.rest.*;
 import com.iminling.core.config.value.GlobalReturnValueHandler;
+import com.iminling.core.context.ContextPropagationInterceptor;
 import com.iminling.core.log.RequestLogPolicy;
 import com.iminling.core.log.RequestLogProperties;
 import com.iminling.core.util.PathMatcher;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
@@ -113,9 +115,13 @@ public class CoreBeanAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean(RestTemplate.class)
-    public RestTemplate restTemplate(JsonMapper mapper, HttpTimeoutMatcher timeoutMatcher) {
-        var template =
-                new EnhanceRestTemplate(OkHttpUtils.okHttpClientBuilder().build(), timeoutMatcher);
+    public RestTemplate restTemplate(
+            JsonMapper mapper,
+            HttpTimeoutMatcher timeoutMatcher,
+            ObjectProvider<ContextPropagationInterceptor> contextInterceptor) {
+        var builder = OkHttpUtils.okHttpClientBuilder();
+        contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
+        var template = new EnhanceRestTemplate(builder.build(), timeoutMatcher);
         template.setErrorHandler(new RestTemplateErrorHandler());
         var converters = template.getMessageConverters();
         converters.removeIf(converter -> converter instanceof JacksonJsonHttpMessageConverter);

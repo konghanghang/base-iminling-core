@@ -5,6 +5,7 @@ import com.iminling.core.config.feign.client.CustomizeFeignClient;
 import com.iminling.core.config.feign.decode.ResponseDecoder;
 import com.iminling.core.config.rest.HttpTimeoutMatcher;
 import com.iminling.core.config.rest.HttpTimeoutProperties;
+import com.iminling.core.context.ContextPropagationInterceptor;
 
 import feign.Client;
 import feign.Feign;
@@ -44,10 +45,13 @@ public class CustomizeFeignAutoConfiguration {
             ObjectProvider<LoadBalancerClientFactory> factories,
             ObjectProvider<LoadBalancerFeignRequestTransformer> transformers,
             ObjectProvider<HttpTimeoutMatcher> timeoutMatchers,
-            HttpTimeoutProperties timeoutProperties) {
+            HttpTimeoutProperties timeoutProperties,
+            ObjectProvider<ContextPropagationInterceptor> contextInterceptor) {
+        var builder = OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false);
+        contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         Client delegate =
                 new CustomizeFeignClient(
-                        OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false).build(),
+                        builder.build(),
                         timeoutMatchers.getIfAvailable(
                                 () -> new HttpTimeoutMatcher(timeoutProperties)));
         LoadBalancerClient client = clients.getIfAvailable();
