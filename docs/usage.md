@@ -384,7 +384,7 @@ CBC 的 String 参数重载要求 data、key、iv 都是 Base64 编码；byte[] 
 
 使用 Spring 的 `@EnableScheduling`，且没有业务 TaskScheduler Bean 时，本库会提供带 GlobalSpringErrorHandler 的 ThreadPoolTaskScheduler。已有 TaskScheduler 时，本库退让，不会把错误处理器自动安装到业务调度器上。
 
-通知需要同时满足：`errorHandler.enable=true`、配置接收人，并且存在业务实现的 SendNoticeService Bean。错误首先记录日志，再逐个调用服务与接收人。定时任务与 Web 异常共用同一个 `ErrorNotifier` Bean，业务可以注入它发送自己的异常通知，或提供同类型 Bean 替换。
+通知需要同时满足：`errorHandler.enable=true`、配置接收人，并且存在业务实现的 SendNoticeService Bean。错误首先记录日志，再逐个调用服务与接收人。定时任务与 Web 异常共用同一个 `ErrorNotifier` Bean，业务可以注入它发送自己的异常通知（`notify`）或文本通知（`notifyMessage`，需传入用于判定重复的 key），也可以提供同类型 Bean 替换。
 
 ```java
 package example;

@@ -162,6 +162,7 @@ public interface ItemMapper extends BatchMapper<ItemEntity> {}
 - Map 结果包装器在 `useCamelCaseMapping` 为 true 时，将下划线键名转换为驼峰。该条件取决于 MyBatis 的映射设置，不能仅凭注册了包装器就认为所有 Map 键都会转换。
 - 本库以 ConfigurationCustomizer 设置 ObjectWrapperFactory。如果业务也定制相同属性，需要协调多个 customizer 的最终结果；这个 Bean 不按同类型自动退让。
 - SQL 日志默认开启，记录语句、参数和耗时。用 `mybatis.sql.log=false` 关闭本库的 SqlInterceptor；它与 MyBatis 原生日志配置是不同入口。
+- 慢 SQL 检测默认关闭。配置 `mybatis.sql.slow-threshold`（如 `500ms`）后，超过阈值的语句输出 WARN 日志，包含 Mapper 方法、耗时和 SQL，不包含参数；`mybatis.sql.slow-notice=true` 时同时发送通知，按 Mapper 方法抑制重复。Servlet 应用之外没有 `ErrorNotifier` Bean 时只记录日志。
 - XML mapper 热加载默认关闭，按 MyBatis-Plus 的 `mapper-locations` 收集资源。启用后按秒轮询资源修改时间，Bean 销毁时停止后台任务。
 
 开发期可显式开启：

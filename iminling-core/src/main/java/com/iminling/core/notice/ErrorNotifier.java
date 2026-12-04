@@ -8,6 +8,7 @@ import org.springframework.core.env.Environment;
 import java.time.Duration;
 import java.util.List;
 import java.util.function.Function;
+import java.util.function.IntFunction;
 
 /**
  * 将异常发送给所有 {@link SendNoticeService}；需开启 errorHandler.enable 并配置 error.notice.user。
@@ -40,16 +41,28 @@ public class ErrorNotifier {
      * @param title 通知正文前的说明，例如请求路径；为 null 时正文只有堆栈
      */
     public void notify(String title, Throwable error) {
+        send(key(error), suppressed -> content(title, renderer.apply(error), suppressed));
+    }
+
+    /**
+     * 发送非异常类通知，开关、接收人与抑制规则与异常通知相同。
+     *
+     * @param key 抑制窗口内判定重复的标识
+     */
+    public void notifyMessage(String key, String message) {
+        send(key, suppressed -> content(null, message, suppressed));
+    }
+
+    private void send(String key, IntFunction<String> body) {
         if (!environment.getProperty("errorHandler.enable", Boolean.class, false)) return;
         List<?> users = environment.getProperty("error.notice.user", List.class);
         if (users == null || users.isEmpty()) return;
-        String key = key(error);
         int suppressed = 0;
         if (windows != null) {
             suppressed = admit(key);
             if (suppressed < 0) return;
         }
-        String content = content(title, error, suppressed);
+        String content = body.apply(suppressed);
         try {
             for (SendNoticeService service : services)
                 for (Object user : users) service.sendNotice(String.valueOf(user), content);
@@ -79,12 +92,12 @@ public class ErrorNotifier {
         return result[0];
     }
 
-    private String content(String title, Throwable error, int suppressed) {
+    private static String content(String title, String detail, int suppressed) {
         StringBuilder text = new StringBuilder();
         if (title != null) text.append(title).append('\n');
-        text.append(renderer.apply(error));
+        text.append(detail);
         if (suppressed > 0)
-            text.append("\n上个抑制窗口内另有 ").append(suppressed).append(" 次相同异常未通知");
+            text.append("\n上个抑制窗口内另有 ").append(suppressed).append(" 次相同通知未发送");
         return text.toString();
     }
 

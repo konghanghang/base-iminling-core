@@ -12,6 +12,8 @@
 | `filters.auth` | 字符串，`enable` | 同上，控制业务 `AuthFilter` Bean |
 | `app.customize.feign` | 布尔，`true` | 在 Feign 和 LoadBalancer 类存在时启用整组 Feign 自动配置；`false` 同时关闭本库的 Client、Decoder 和 MVC 接口排除扩展 |
 | `mybatis.sql.log` | 布尔，`true` | MyBatis-Plus 自动配置生效时注册 SQL 日志拦截器 |
+| `mybatis.sql.slow-threshold` | Duration，未配置 | 配置后注册慢 SQL 拦截器，执行耗时不低于该值时输出 WARN 日志；与 `mybatis.sql.log` 无关 |
+| `mybatis.sql.slow-notice` | 布尔，`false` | 慢 SQL 同时通过 `ErrorNotifier` 发送通知，受错误通知开关、接收人和抑制窗口约束 |
 | `mybatis-plus.refresh-mapper` | 布尔，`false` | 启用开发期 XML mapper 热加载；要求 MyBatis-Plus 及 `SqlSessionFactory` 可用 |
 | `mybatis-plus.refresh-mapper-interval` | 整数，`5` | 热加载扫描间隔，单位秒；必须大于 0，仅启用热加载时读取 |
 | `app.http.timeout.enabled` | 布尔，`false` | 启用按规则覆盖 HTTP 超时，作用于默认 RestTemplate 与 Feign Client |

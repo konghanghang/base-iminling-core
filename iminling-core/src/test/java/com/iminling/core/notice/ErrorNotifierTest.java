@@ -44,7 +44,7 @@ class ErrorNotifierTest {
         Thread.sleep(250);
         notifier.notify(null, sameError());
         assertEquals(6, sent.size());
-        assertTrue(sent.get(5).endsWith("上个抑制窗口内另有 2 次相同异常未通知"));
+        assertTrue(sent.get(5).endsWith("上个抑制窗口内另有 2 次相同通知未发送"));
     }
 
     @Test

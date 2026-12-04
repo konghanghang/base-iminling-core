@@ -7,8 +7,10 @@ import com.baomidou.mybatisplus.autoconfigure.MybatisPlusProperties;
 import com.baomidou.mybatisplus.core.injector.ISqlInjector;
 import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
 import com.baomidou.mybatisplus.extension.plugins.inner.PaginationInnerInterceptor;
+import com.iminling.core.notice.ErrorNotifier;
 
 import org.apache.ibatis.session.SqlSessionFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.context.annotation.Bean;
@@ -17,6 +19,7 @@ import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 
 @AutoConfiguration(before = MybatisPlusAutoConfiguration.class)
@@ -55,6 +58,16 @@ public class CustomizeMybatisConfig {
             matchIfMissing = true)
     public SqlInterceptor sqlInterceptor() {
         return new SqlInterceptor();
+    }
+
+    @Bean
+    @ConditionalOnProperty(prefix = "mybatis.sql", name = "slow-threshold")
+    public SlowSqlInterceptor slowSqlInterceptor(
+            Environment environment, ObjectProvider<ErrorNotifier> notifier) {
+        Duration threshold =
+                environment.getRequiredProperty("mybatis.sql.slow-threshold", Duration.class);
+        boolean notice = environment.getProperty("mybatis.sql.slow-notice", Boolean.class, false);
+        return new SlowSqlInterceptor(threshold, notice ? notifier.getIfAvailable() : null);
     }
 
     @Bean(destroyMethod = "close")
