@@ -18,6 +18,7 @@ import java.nio.charset.StandardCharsets;
 
 public class CustomizeGlobalFilter extends OncePerRequestFilter implements Ordered {
     private static final Logger LOG = LoggerFactory.getLogger(CustomizeGlobalFilter.class);
+    private static final String START = CustomizeGlobalFilter.class.getName() + ".start";
     private final RequestLogPolicy policy;
 
     public CustomizeGlobalFilter(RequestLogPolicy policy) {
@@ -29,6 +30,12 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
         return -1;
     }
 
+    // 异步接口在再次分派时才生成响应，需要在那时写出缓存的响应体
+    @Override
+    protected boolean shouldNotFilterAsyncDispatch() {
+        return false;
+    }
+
     @Override
     protected void doFilterInternal(
             HttpServletRequest request, HttpServletResponse response, FilterChain chain)
@@ -38,10 +45,15 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
         client.setRequestIp(getRemoteIpAddr(request));
         client.setRequestTime(System.currentTimeMillis());
         ThreadContext.setClientInfo(client);
-        boolean log = policy.shouldLog(request.getMethod(), request.getRequestURI());
+        // 再次分派时沿用首次分派的包装与日志开关，请求日志只输出一次
+        boolean redispatch = isAsyncDispatch(request);
+        boolean log =
+                redispatch
+                        ? request.getAttribute(START) != null
+                        : policy.shouldLog(request.getMethod(), request.getRequestURI());
         HttpServletRequest req = request;
         HttpServletResponse res = response;
-        if (log) {
+        if (log && !redispatch) {
             if (!(req instanceof ContentCachingRequestWrapper))
                 req = new ContentCachingRequestWrapper(req, Math.max(req.getContentLength(), 1024));
             if (!(res instanceof ContentCachingResponseWrapper))
@@ -49,8 +61,8 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
             RequestLog requestLog = new RequestLog();
             requestLog.wrap(req, null, policy);
             LOG.info("{}", requestLog);
+            req.setAttribute(START, System.currentTimeMillis());
         }
-        long start = System.currentTimeMillis();
         Exception error = null;
         try {
             chain.doFilter(req, res);
@@ -59,7 +71,7 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
             throw e;
         } finally {
             try {
-                if (log) {
+                if (log && !isAsyncStarted(req)) {
                     var requestWrapper =
                             WebUtils.getNativeRequest(req, ContentCachingRequestWrapper.class);
                     var responseWrapper =
@@ -84,7 +96,7 @@ public class CustomizeGlobalFilter extends OncePerRequestFilter implements Order
                                 requestBody,
                                 responseBody,
                                 error == null ? null : error.getMessage(),
-                                System.currentTimeMillis() - start,
+                                System.currentTimeMillis() - (long) req.getAttribute(START),
                                 policy);
                         LOG.info("{}", responseLog);
                     } finally {
