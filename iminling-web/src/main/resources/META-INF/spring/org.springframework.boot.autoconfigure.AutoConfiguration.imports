@@ -3,5 +3,6 @@ com.iminling.web.config.CustomizeMvcAutoConfiguration
 com.iminling.web.context.ContextAutoConfiguration
 com.iminling.web.internal.InternalCallAutoConfiguration
 com.iminling.web.audit.AuditAutoConfiguration
+com.iminling.web.routing.TagRoutingAutoConfiguration
 com.iminling.web.config.feign.CustomizeFeignAutoConfiguration
 com.iminling.web.config.mybatis.CustomizeMybatisConfig

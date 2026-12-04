@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.iminling.web.config.feign.CustomizeFeignAutoConfiguration;
 import com.iminling.web.config.mybatis.CustomizeMybatisConfig;
+import com.iminling.web.routing.TagRoutingAutoConfiguration;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -25,7 +26,9 @@ class OptionalIntegrationsTest {
                                 WebBeanAutoConfiguration.class,
                                 CustomizeMvcAutoConfiguration.class,
                                 CustomizeMybatisConfig.class,
-                                CustomizeFeignAutoConfiguration.class))
+                                CustomizeFeignAutoConfiguration.class,
+                                TagRoutingAutoConfiguration.class))
+                .withPropertyValues("app.tag-routing.enabled=true")
                 .run(
                         context -> {
                             assertThat(context)

@@ -31,6 +31,9 @@
 | `app.context.headers` | 列表，空 | 透传的请求头白名单 |
 | `app.context.mdc` | 布尔，`false` | 将上下文写入 MDC |
 | `app.context.async` | 布尔，`false` | 注册传递上下文的 TaskDecorator；已有业务 TaskDecorator 时退让 |
+| `app.tag-routing.enabled` | 布尔，`false` | 启用 Feign 标签路由，需要同时开启 `app.context.enabled`，否则启动失败；见[标签路由](integrations.md#标签路由) |
+| `app.tag-routing.header` | 字符串，`X-Route-Tag` | 携带标签的请求头，链路上各服务需要一致 |
+| `app.tag-routing.metadata-key` | 字符串，`tag` | 实例 metadata 中的标签键 |
 | `app.internal-call.enabled` | 布尔，`true` | 默认 RestTemplate 与 Feign Client 的出站请求携带内部调用标记；访问外部系统的请求也会携带 |
 | `app.internal-call.header` | 字符串，`X-Internal-Call` | 内部调用标记的请求头名称，调用方与服务端需要一致 |
 | `app.stack-trace.simplify.enabled` | 布尔，`false` | 错误通知使用精简堆栈 |
@@ -101,6 +104,7 @@ error.notice.user=ops-user-1,ops-user-2
 | `AuditAutoConfiguration` | 始终注册 | `@Audit` 切面和默认的 `LogAuditRecorder`；存在业务 `AuditRecorder` Bean 时默认实现退让 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
+| `TagRoutingAutoConfiguration` | Feign / LoadBalancer 类存在，且 `app.tag-routing.enabled=true` | 标签透传、Feign 请求拦截器，以及各服务实例列表的标签筛选 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
 | `ScriptSourceAutoConfiguration`（script 模块） | 配置了 `app.script.location`，且业务未提供存储 Bean | `FileScriptSource` |

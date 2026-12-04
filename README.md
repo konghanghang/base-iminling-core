@@ -128,7 +128,7 @@ curl -X POST http://localhost:8080/greetings \
 | --- | --- |
 | [功能与用法](docs/usage.md) | 参数与返回、异常、过滤器、校验、日志、审计日志、请求上下文、工具类和通知扩展 |
 | [配置参考](docs/configuration.md) | 配置项、默认值、生效条件、自动配置 Bean 和当前限制 |
-| [可选集成](docs/integrations.md) | MyBatis-Plus、分页和 Feign 的完整接入方式 |
+| [可选集成](docs/integrations.md) | MyBatis-Plus、分页、Feign 与标签路由等的完整接入方式 |
 | [2.x → 3.x 迁移指南](docs/migration-java17.md) | JDK、框架、Java 调用、JSON API 和已移除能力的迁移步骤 |
 
 ## 验证与发布准备
