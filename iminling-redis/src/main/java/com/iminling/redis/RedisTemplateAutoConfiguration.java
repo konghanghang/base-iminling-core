@@ -15,8 +15,13 @@ import org.springframework.data.redis.serializer.RedisSerializer;
 
 import tools.jackson.databind.json.JsonMapper;
 
-/** JSON 值序列化的 RedisTemplate 与可选 key 前缀，先于 Spring Boot 的默认模板注册。 */
-@AutoConfiguration(before = DataRedisAutoConfiguration.class)
+/** JSON 值序列化的 RedisTemplate 与可选 key 前缀，先于 Spring Boot 与 Redisson starter 的默认模板注册。 */
+@AutoConfiguration(
+        before = DataRedisAutoConfiguration.class,
+        beforeName = {
+            "org.redisson.spring.starter.RedissonAutoConfigurationV2",
+            "org.redisson.spring.starter.RedissonAutoConfigurationV4"
+        })
 @ConditionalOnClass(RedisTemplate.class)
 @EnableConfigurationProperties(RedisExtensionProperties.class)
 public class RedisTemplateAutoConfiguration {

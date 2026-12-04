@@ -147,12 +147,14 @@ public interface ItemMapper extends BatchMapper<ItemEntity> {}
 
 | 方法 | SQL | 说明 |
 | --- | --- | --- |
-| `insertBatch(List<T>)` | 单条 `INSERT ... VALUES (...), (...)` | 写入全部字段，自增主键回填 |
-| `upsertBatch(List<T>)` | `INSERT ... ON DUPLICATE KEY UPDATE col=VALUES(col)` | 主键或唯一键冲突时更新非主键字段；`FieldFill.INSERT` 的字段（如创建人、创建时间）不更新。仅 MySQL 兼容数据库 |
-| `alwaysUpdateSomeColumnById(T)` | `UPDATE ... SET 全部字段 WHERE id=?` | null 值也会写入 |
+| `insertBatch(List<T>)` | 单条 `INSERT ... VALUES (...), (...)` | 写入除逻辑删除列外的全部字段，逻辑删除列使用数据库默认值；自增主键回填 |
+| `upsertBatch(List<T>)` | `INSERT ... ON DUPLICATE KEY UPDATE col=VALUES(col)` | 唯一键冲突（或实体显式给出的主键冲突）时只更新普通字段；逻辑删除、`@Version` 和任何自动填充字段（如创建/更新人、时间）保持原值；不回填自增主键。仅 MySQL 兼容数据库 |
+| `alwaysUpdateSomeColumnById(T)` | `UPDATE ... SET 全部字段 WHERE id=?` | null 值也会写入；实体含 `@Version` 时与 `updateById` 一样需要乐观锁插件 |
 
 - 传入空列表会生成非法 SQL，调用方需先判断；单次条数受数据库 `max_allowed_packet` 等限制，大批量数据应分批调用。
-- 批量 INSERT 写入全部字段，未赋值的字段写入 null 而不是使用列默认值。
+- 批量 INSERT 写入列表中的字段，未赋值的字段写入 null 而不是使用列默认值。
+- upsert 冲突时不更新填充字段，需要随更新刷新的时间列可在 MySQL 中声明 `ON UPDATE CURRENT_TIMESTAMP`。
+- upsert 后需要主键时，按唯一键重新查询；MySQL 驱动按 `LAST_INSERT_ID` 推算的批量主键在存在冲突行时会错位，因此本库不回填。
 - MySQL 8.0.20 起 `VALUES()` 函数标记为弃用但仍可用。
 - 这些方法由本库注册的 `BatchSqlInjector` 注入；业务自己提供 `ISqlInjector` Bean 时本库退让，需要继承 `BatchSqlInjector` 才能保留这些方法。
 - 默认语句超时使用 MyBatis 原生配置 `mybatis-plus.configuration.default-statement-timeout`（秒），事务超时由 MyBatis-Spring 自动应用；连接池指标的公共标签使用 Spring Boot 的 `management.metrics.tags.*`。本库不再另行封装。
@@ -162,7 +164,7 @@ public interface ItemMapper extends BatchMapper<ItemEntity> {}
 - Map 结果包装器在 `useCamelCaseMapping` 为 true 时，将下划线键名转换为驼峰。该条件取决于 MyBatis 的映射设置，不能仅凭注册了包装器就认为所有 Map 键都会转换。
 - 本库以 ConfigurationCustomizer 设置 ObjectWrapperFactory。如果业务也定制相同属性，需要协调多个 customizer 的最终结果；这个 Bean 不按同类型自动退让。
 - SQL 日志默认开启，记录语句、参数和耗时。用 `mybatis.sql.log=false` 关闭本库的 SqlInterceptor；它与 MyBatis 原生日志配置是不同入口。
-- 慢 SQL 检测默认关闭。配置 `mybatis.sql.slow-threshold`（如 `500ms`）后，超过阈值的语句输出 WARN 日志，包含 Mapper 方法、耗时和 SQL，不包含参数；`mybatis.sql.slow-notice=true` 时同时发送通知，按 Mapper 方法抑制重复。Servlet 应用之外没有 `ErrorNotifier` Bean 时只记录日志。
+- 慢 SQL 检测默认关闭。配置 `mybatis.sql.slow-threshold`（如 `500ms`）后，超过阈值的语句输出 WARN 日志，包含 Mapper 方法、耗时和 SQL，不包含参数；`mybatis.sql.slow-notice=true` 时同时发送通知；只有配置了 `app.notice.suppress-window` 才会按 Mapper 方法抑制重复，否则每条慢 SQL 都会在执行线程中同步通知，开启通知时应同时配置抑制窗口。`ErrorNotifier` 在首次出现慢 SQL 时才获取。Servlet 应用之外没有 `ErrorNotifier` Bean 时只记录日志。
 - XML mapper 热加载默认关闭，按 MyBatis-Plus 的 `mapper-locations` 收集资源。启用后按秒轮询资源修改时间，Bean 销毁时停止后台任务。
 
 开发期可显式开启：
@@ -303,8 +305,8 @@ services:
 
 ### RedisTemplate 与 key 前缀
 
-- 本模块注册名为 `redisTemplate` 的 `RedisTemplate<String, Object>`：key 为字符串，值和 Hash 值用 Jackson 3 序列化为 JSON。没有写入类型信息，读出的对象是 Map、List、字符串或数值，需要实体类型时用 `JsonUtil.convert()` 转换，或自行定义带类型的模板。业务已有同名 Bean 时本模块退让。
-- 配置 `app.redis.key-prefix` 后，`redisTemplate` 与 `StringRedisTemplate` 的 key 都会自动加该前缀，读出 key（如 `keys`、`scan`）时去掉前缀；Hash 内部字段名不加前缀。未配置时 `StringRedisTemplate` 仍由 Spring Boot 提供。
+- 本模块注册名为 `redisTemplate` 的 `RedisTemplate<String, Object>`：key 为字符串，值和 Hash 值用 Jackson 3 序列化为 JSON。没有写入类型信息，读出的对象是 Map、List、字符串或数值，需要实体类型时用 `JsonUtil.convert()` 转换，或自行定义带类型的模板。业务已有同名 Bean 时本模块退让；同时使用 Redisson 官方 starter 时，本模块的模板先注册，starter 的同名模板退让。
+- 配置 `app.redis.key-prefix` 后，`redisTemplate` 与 `StringRedisTemplate` 的 key 都会自动加该前缀，读出 key（如 `keys`）时去掉前缀；Hash 内部字段名不加前缀。`scan` 的匹配模式不经过 key 序列化器，需要自行拼上前缀，且不带模式时会返回其他应用的 key。未配置时 `StringRedisTemplate` 仍由 Spring Boot 提供。
 - 缓存前缀使用 Spring Boot 的 `spring.cache.redis.key-prefix`；Redisson 客户端可在自己的 `Config` 上设置 `new PrefixNameMapper(prefix)`。
 
 ```yaml
@@ -345,6 +347,7 @@ public class PayService {
 | `timeUnit` | 毫秒 | 上面两个时间的单位 |
 
 - 获取失败时默认抛出 `LockAcquireException`，方法不会执行；注册 `LockFailureHandler` Bean 可改为返回其他结果。
-- 方法结束后只释放当前线程持有的锁；指定 `leaseTime` 且方法执行超过该时间时，锁可能已被自动释放并被其他实例获取。
+- 锁切面的顺序为 `LockAutoConfiguration.ADVISOR_ORDER`，排在默认顺序的事务、缓存切面之外，同一方法同时标注 `@Transactional` 时先加锁、事务提交后再释放。
+- 方法结束后只释放当前线程持有的锁，释放失败（锁已过期或 Redis 不可用）只记录 WARN 日志，不改变方法结果；指定 `leaseTime` 且方法执行超过该时间时，锁可能已被自动释放并被其他实例获取。
 - 注解通过 Spring AOP 代理生效：同一个类内部的 this 调用、非 public 方法不会加锁。
 - 编程式调用使用 `LockTemplate.execute(key, waitTime, leaseTime, unit, supplier)`；实现 `LockClient` 并注册为 Bean 可替换底层实现。

@@ -11,7 +11,14 @@ import org.redisson.api.RedissonClient;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.EnableTransactionManagement;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.SimpleTransactionStatus;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -117,6 +124,52 @@ class DistributedLockTest {
                     assertEquals(0, service.calls());
                 });
     }
+
+    @Test
+    void unlockFailureDoesNotChangeMethodResult() throws Exception {
+        when(lock.tryLock(anyLong(), anyLong(), any())).thenReturn(true);
+        when(lock.isHeldByCurrentThread()).thenReturn(true);
+        doThrow(new IllegalMonitorStateException("expired")).when(lock).unlock();
+        runner.run(
+                context ->
+                        assertEquals(
+                                "paid-3", context.getBean(OrderService.class).pay(new Order(3))));
+    }
+
+    static class TxService {
+        @DistributedLock(name = "tx")
+        @Transactional
+        public void run() {}
+    }
+
+    @Test
+    void lockWrapsTransaction() throws Exception {
+        List<String> events = new ArrayList<>();
+        when(lock.tryLock(anyLong(), anyLong(), any()))
+                .thenAnswer(invocation -> events.add("lock"));
+        when(lock.isHeldByCurrentThread()).thenReturn(true);
+        doAnswer(invocation -> events.add("unlock")).when(lock).unlock();
+        PlatformTransactionManager transactions = mock(PlatformTransactionManager.class);
+        when(transactions.getTransaction(any()))
+                .thenAnswer(
+                        invocation -> {
+                            events.add("begin");
+                            return new SimpleTransactionStatus();
+                        });
+        doAnswer(invocation -> events.add("commit")).when(transactions).commit(any());
+        runner.withUserConfiguration(TxConfig.class)
+                .withBean(PlatformTransactionManager.class, () -> transactions)
+                .withBean(TxService.class)
+                .run(
+                        context -> {
+                            context.getBean(TxService.class).run();
+                            assertEquals(List.of("lock", "begin", "commit", "unlock"), events);
+                        });
+    }
+
+    @Configuration(proxyBeanMethods = false)
+    @EnableTransactionManagement
+    static class TxConfig {}
 
     @Test
     void disabledWithoutRedissonClient() {

@@ -14,6 +14,7 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Role;
+import org.springframework.core.Ordered;
 
 /** 存在 RedissonClient Bean 时启用分布式锁。 */
 @AutoConfiguration(
@@ -24,6 +25,8 @@ import org.springframework.context.annotation.Role;
 @ConditionalOnClass(RedissonClient.class)
 @ConditionalOnBean(RedissonClient.class)
 public class LockAutoConfiguration {
+    /** 优先于默认顺序的事务、缓存等切面，保证锁包住事务，提交后才释放。 */
+    public static final int ADVISOR_ORDER = Ordered.LOWEST_PRECEDENCE - 1000;
     @Bean
     @ConditionalOnMissingBean
     public LockClient lockClient(RedissonClient redisson) {
@@ -49,9 +52,12 @@ public class LockAutoConfiguration {
     public static Advisor distributedLockAdvisor(
             ObjectProvider<LockClient> client,
             ObjectProvider<LockFailureHandler> handler) {
-        var interceptor = new LazyInterceptor(client, handler);
-        return new DefaultPointcutAdvisor(
-                new AnnotationMatchingPointcut(null, DistributedLock.class, true), interceptor);
+        var advisor =
+                new DefaultPointcutAdvisor(
+                        new AnnotationMatchingPointcut(null, DistributedLock.class, true),
+                        new LazyInterceptor(client, handler));
+        advisor.setOrder(ADVISOR_ORDER);
+        return advisor;
     }
 
     // Advisor 需在后置处理器阶段创建，依赖延迟到首次调用时获取
