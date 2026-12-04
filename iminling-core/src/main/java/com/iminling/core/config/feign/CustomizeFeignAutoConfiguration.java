@@ -3,6 +3,8 @@ package com.iminling.core.config.feign;
 import com.iminling.common.http.OkHttpUtils;
 import com.iminling.core.config.feign.client.CustomizeFeignClient;
 import com.iminling.core.config.feign.decode.ResponseDecoder;
+import com.iminling.core.config.rest.HttpTimeoutMatcher;
+import com.iminling.core.config.rest.HttpTimeoutProperties;
 
 import feign.Client;
 import feign.Feign;
@@ -11,6 +13,7 @@ import feign.codec.Decoder;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.boot.webmvc.autoconfigure.WebMvcRegistrations;
 import org.springframework.cloud.client.loadbalancer.LoadBalancerClient;
 import org.springframework.cloud.loadbalancer.support.LoadBalancerClientFactory;
@@ -32,16 +35,21 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
         name = "feign",
         havingValue = "true",
         matchIfMissing = true)
+@EnableConfigurationProperties(HttpTimeoutProperties.class)
 public class CustomizeFeignAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(Client.class)
     public Client feignClient(
             ObjectProvider<LoadBalancerClient> clients,
             ObjectProvider<LoadBalancerClientFactory> factories,
-            ObjectProvider<LoadBalancerFeignRequestTransformer> transformers) {
+            ObjectProvider<LoadBalancerFeignRequestTransformer> transformers,
+            ObjectProvider<HttpTimeoutMatcher> timeoutMatchers,
+            HttpTimeoutProperties timeoutProperties) {
         Client delegate =
                 new CustomizeFeignClient(
-                        OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false).build());
+                        OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false).build(),
+                        timeoutMatchers.getIfAvailable(
+                                () -> new HttpTimeoutMatcher(timeoutProperties)));
         LoadBalancerClient client = clients.getIfAvailable();
         LoadBalancerClientFactory factory = factories.getIfAvailable();
         return client == null || factory == null

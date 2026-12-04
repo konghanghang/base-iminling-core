@@ -252,6 +252,6 @@ services:
 
 - `app.customize.feign=false` 关闭整组本库 Feign 自动配置，不只关闭 data 解包；Spring Cloud 本身是否创建默认 Client / Decoder 由它自己的配置决定。
 - 已有业务 Client / Decoder Bean 时，本库对应默认 Bean 退让。业务自己提供 Client 时，需自行确认负载均衡和超时语义。
-- 默认 Feign Client 的 OkHttp 连接失败重试关闭；连接、读取超时由官方 adapter 根据 Feign Request.Options 处理。业务可用目标 OpenFeign 版本支持的 `spring.cloud.openfeign.client.config` 设置各 Client 参数。
+- 默认 Feign Client 的 OkHttp 连接失败重试关闭；连接、读取超时由官方 adapter 根据 Feign Request.Options 处理。业务可用目标 OpenFeign 版本支持的 `spring.cloud.openfeign.client.config` 设置各 Client 参数，或用 `app.http.timeout.rules` 按客户端名称和路径覆盖，见[HTTP 超时规则](configuration.md#http-超时规则)。
 
 真实服务发现、注册中心与远端调用需要在消费项目验收；仓库已有测试覆盖响应解包和本地 HTTP 请求，不替代外部环境验证。

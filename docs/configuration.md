@@ -14,7 +14,8 @@
 | `mybatis.sql.log` | 布尔，`true` | MyBatis-Plus 自动配置生效时注册 SQL 日志拦截器 |
 | `mybatis-plus.refresh-mapper` | 布尔，`false` | 启用开发期 XML mapper 热加载；要求 MyBatis-Plus 及 `SqlSessionFactory` 可用 |
 | `mybatis-plus.refresh-mapper-interval` | 整数，`5` | 热加载扫描间隔，单位秒；必须大于 0，仅启用热加载时读取 |
-| `application.rest.timeout.enable` | 布尔，`false` | 启用默认 `EnhanceRestTemplate` 内的固定 URL 超时规则，当前只有 GET `/index`；不是通用 URL 配置绑定 |
+| `app.http.timeout.enabled` | 布尔，`false` | 启用按规则覆盖 HTTP 超时，作用于默认 RestTemplate 与 Feign Client |
+| `app.http.timeout.rules` | 列表，空 | 超时规则，见 [HTTP 超时规则](#http-超时规则) |
 | `app.log.request.enabled` | 布尔，`true` | 关闭后不再缓存正文、不输出 Servlet 请求日志；请求上下文仍会设置和清理 |
 | `app.log.request.exclude-paths` | Ant 路径列表，见下文默认值 | 不输出日志的路径，匹配不区分大小写 |
 | `app.log.request.exclude-suffixes` | 后缀列表，见下文默认值 | 不输出日志的后缀，直接按 `endsWith` 判断 |
@@ -113,7 +114,7 @@ public class JsonConfiguration {
 
 `corsFilter` 没有 `@ConditionalOnMissingBean`，因此不能简单再声明同名 Bean 并期望本库退让。若应用完全接管 MVC，可通过 Spring Boot 标准配置排除 `com.iminling.core.config.CustomizeMvcAutoConfiguration`，再自行注册所需的拦截器、消息转换与 CORS；排除这一配置会同时移除它承担的其他 MVC 设置。默认 JsonMapper、异常处理等还由 Core 配置提供。
 
-## HTTP 默认值与固定超时规则
+## HTTP 默认值与超时规则
 
 `OkHttpUtils.okHttpClientBuilder()` 的默认值：
 
@@ -126,9 +127,33 @@ public class JsonConfiguration {
 | 连接池 | 最多 5 个空闲连接，保持 300 秒 |
 | 日志 | 默认加入 `OkHttpLoggingInterceptor` |
 
-开启 `application.rest.timeout.enable` 时，默认 RestTemplate 对 GET、路径匹配 `/index` 的请求使用连接 1,000 / 读取 15,000 / 写入 1,000 毫秒。匹配只看方法和路径，不区分目标主机。其他请求保持默认工厂行为。
+### HTTP 超时规则
 
-这些 URL 规则目前写在 `EnhanceRestTemplate.initUrl()` 中，`UrlProperties` 没有配置文件绑定。需要业务超时时，可提供自己的 RestTemplate Bean 或直接配置 OkHttp Builder。
+```yaml
+app:
+  http:
+    timeout:
+      enabled: true
+      rules:
+        - host: api.example.com
+          path: /reports/**
+          method: GET
+          read: 30s
+        - service: order-service
+          path: /orders/export
+          connect: 1s
+          read: 60s
+```
+
+| 字段 | 说明 |
+| --- | --- |
+| `host` | 目标主机，不区分大小写；Feign 经过负载均衡后为实例地址，一般改用 `service` |
+| `service` | Feign 客户端名称（`@FeignClient` 的 name）；声明了 service 的规则不会匹配 RestTemplate 请求 |
+| `path` | Ant 风格路径，不区分大小写 |
+| `method` | HTTP 方法，不区分大小写 |
+| `connect` / `read` / `write` | Duration；未设置的项沿用客户端原值。`write` 只对 RestTemplate 生效 |
+
+规则按声明顺序匹配，未设置的条件不参与匹配，取第一条命中的规则；未命中的请求保持原超时。RestTemplate 为命中的规则派生 OkHttp 客户端，与默认客户端共享连接池和拦截器；Feign 替换本次请求的 `Request.Options`，未命中时仍使用 `spring.cloud.openfeign.client.config` 等原有设置。规则在启动时绑定，运行期修改配置不会刷新。业务自行提供 RestTemplate 或 Feign Client Bean 时，本规则不作用于这些 Bean。
 
 ## 未实现的配置能力
 

@@ -316,7 +316,7 @@ public final class HttpExample {
 }
 ```
 
-业务应复用客户端，上例把创建过程放在方法内仅便于展示。证书重载 `okHttpSSLClientBuilder()` 支持文件路径或 InputStream：路径重载自动关闭文件流，InputStream 重载的生命周期由调用方管理。默认超时见[配置参考](configuration.md#http-默认值与固定超时规则)。
+业务应复用客户端，上例把创建过程放在方法内仅便于展示。证书重载 `okHttpSSLClientBuilder()` 支持文件路径或 InputStream：路径重载自动关闭文件流，InputStream 重载的生命周期由调用方管理。默认超时和按规则覆盖见[配置参考](configuration.md#http-默认值与超时规则)。
 
 core 的默认 RestTemplate 使用 OkHttp 请求工厂、UTF-8 String 转换器、JSON 和 text/plain JSON 转换器。HTTP 错误会被 `RestTemplateErrorHandler` 转成 RuntimeException，消息为解码后并 trim 的响应正文，而非默认的 HttpClientErrorException / HttpServerErrorException。
 

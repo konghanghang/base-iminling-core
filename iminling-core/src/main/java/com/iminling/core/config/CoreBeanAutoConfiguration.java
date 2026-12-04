@@ -32,7 +32,11 @@ import java.util.Set;
         beforeName = "org.springframework.boot.jackson.autoconfigure.JacksonAutoConfiguration")
 @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
 @Import(GlobalSpringErrorHandlerConfig.class)
-@EnableConfigurationProperties({RequestLogProperties.class, InterceptorProperties.class})
+@EnableConfigurationProperties({
+    RequestLogProperties.class,
+    InterceptorProperties.class,
+    HttpTimeoutProperties.class
+})
 public class CoreBeanAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean
@@ -102,14 +106,16 @@ public class CoreBeanAutoConfiguration {
     }
 
     @Bean
+    @ConditionalOnMissingBean
+    public HttpTimeoutMatcher httpTimeoutMatcher(HttpTimeoutProperties properties) {
+        return new HttpTimeoutMatcher(properties);
+    }
+
+    @Bean
     @ConditionalOnMissingBean(RestTemplate.class)
-    public RestTemplate restTemplate(ConfigurableEnvironment environment, JsonMapper mapper) {
+    public RestTemplate restTemplate(JsonMapper mapper, HttpTimeoutMatcher timeoutMatcher) {
         var template =
-                new EnhanceRestTemplate(
-                        environment.getProperty(
-                                ApplicationConstant.KEY_REST_TIMEOUT, Boolean.class, false));
-        template.setRequestFactory(
-                new OkHttpClientHttpRequestFactory(OkHttpUtils.okHttpClientBuilder().build()));
+                new EnhanceRestTemplate(OkHttpUtils.okHttpClientBuilder().build(), timeoutMatcher);
         template.setErrorHandler(new RestTemplateErrorHandler());
         var converters = template.getMessageConverters();
         converters.removeIf(converter -> converter instanceof JacksonJsonHttpMessageConverter);

@@ -12,6 +12,7 @@ import org.springframework.http.HttpMethod;
 
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Map;
 
 class EnhanceRestTemplateTest {
@@ -38,11 +39,17 @@ class EnhanceRestTemplateTest {
                 });
         server.start();
         try {
-            for (boolean perUrlTimeout : new boolean[] {false, true}) {
-                var client = new EnhanceRestTemplate(perUrlTimeout);
-                client.setRequestFactory(
-                        new OkHttpClientHttpRequestFactory(
-                                OkHttpUtils.okHttpClientBuilder().build()));
+            for (boolean timeoutRules : new boolean[] {false, true}) {
+                var properties = new HttpTimeoutProperties();
+                properties.setEnabled(timeoutRules);
+                var rule = new HttpTimeoutProperties.Rule();
+                rule.setPath("/index");
+                rule.setRead(Duration.ofSeconds(15));
+                properties.getRules().add(rule);
+                var client =
+                        new EnhanceRestTemplate(
+                                OkHttpUtils.okHttpClientBuilder().build(),
+                                new HttpTimeoutMatcher(properties));
                 client.setErrorHandler(new RestTemplateErrorHandler());
                 client.getMessageConverters()
                         .add(new TextPlainHttpMessageConverter(JsonUtil.getInstant()));
