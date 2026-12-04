@@ -6,11 +6,15 @@ import com.baomidou.mybatisplus.annotation.FieldFill;
 import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
+import com.baomidou.mybatisplus.annotation.TableLogic;
 import com.baomidou.mybatisplus.annotation.TableName;
+import com.baomidou.mybatisplus.annotation.Version;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
+import com.baomidou.mybatisplus.extension.plugins.MybatisPlusInterceptor;
+import com.baomidou.mybatisplus.extension.plugins.inner.OptimisticLockerInnerInterceptor;
 
 import org.apache.ibatis.mapping.Environment;
 import org.apache.ibatis.session.SqlSessionFactory;
@@ -32,6 +36,13 @@ class BatchMapperTest {
 
         @TableField(fill = FieldFill.INSERT)
         private String createdBy;
+
+        @TableField(fill = FieldFill.UPDATE)
+        private String updatedBy;
+
+        @Version private Integer version;
+
+        @TableLogic private Integer deleted;
 
         public Item() {}
 
@@ -65,6 +76,30 @@ class BatchMapperTest {
             this.qty = qty;
         }
 
+        public String getUpdatedBy() {
+            return updatedBy;
+        }
+
+        public void setUpdatedBy(String updatedBy) {
+            this.updatedBy = updatedBy;
+        }
+
+        public Integer getVersion() {
+            return version;
+        }
+
+        public void setVersion(Integer version) {
+            this.version = version;
+        }
+
+        public Integer getDeleted() {
+            return deleted;
+        }
+
+        public void setDeleted(Integer deleted) {
+            this.deleted = deleted;
+        }
+
         public String getCreatedBy() {
             return createdBy;
         }
@@ -91,20 +126,24 @@ class BatchMapperTest {
                 var statement = connection.createStatement()) {
             statement.execute(
                     "create table item(id bigint auto_increment primary key,"
-                            + " name varchar(32) unique, qty int, created_by varchar(32))");
+                            + " name varchar(32) unique, qty int, created_by varchar(32),"
+                            + " updated_by varchar(32), version int, deleted int default 0 not null)");
         }
         var configuration = new MybatisConfiguration();
         configuration.setMapUnderscoreToCamelCase(true);
         GlobalConfigUtils.getGlobalConfig(configuration).setSqlInjector(new BatchSqlInjector());
         configuration.setEnvironment(
                 new Environment("test", new JdbcTransactionFactory(), dataSource));
+        var plugins = new MybatisPlusInterceptor();
+        plugins.addInnerInterceptor(new OptimisticLockerInnerInterceptor());
+        configuration.addInterceptor(plugins);
         configuration.addMapper(ItemMapper.class);
         configuration.addMapper(PlainMapper.class);
         factory = new MybatisSqlSessionFactoryBuilder().build(configuration);
     }
 
     @Test
-    void insertsUpsertsAndUpdatesNullColumns() {
+    void insertsUpsertsAndUpdatesNullColumns() throws Exception {
         try (var session = factory.openSession(true)) {
             var mapper = session.getMapper(ItemMapper.class);
             var a = new Item("a", 1, "creator");
@@ -113,10 +152,21 @@ class BatchMapperTest {
             assertNotNull(a.getId());
             assertNotNull(b.getId());
 
-            mapper.upsertBatch(List.of(new Item("a", 10, "other"), new Item("c", 3, "other")));
+            assertEquals(0, mapper.selectById(a.getId()).getDeleted());
+            session.getConnection()
+                    .createStatement()
+                    .execute("update item set updated_by='editor', version=5 where name='a'");
+
+            var conflict = new Item("a", 10, "other");
+            var fresh = new Item("c", 3, "other");
+            mapper.upsertBatch(List.of(conflict, fresh));
+            assertNull(conflict.getId());
+            assertNull(fresh.getId());
             var updated = mapper.selectById(a.getId());
             assertEquals(10, updated.getQty());
             assertEquals("creator", updated.getCreatedBy());
+            assertEquals("editor", updated.getUpdatedBy());
+            assertEquals(5, updated.getVersion());
             assertEquals(3, mapper.selectCount(null));
 
             updated.setQty(null);

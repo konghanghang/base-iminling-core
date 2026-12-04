@@ -67,7 +67,7 @@ public class CustomizeMybatisConfig {
         Duration threshold =
                 environment.getRequiredProperty("mybatis.sql.slow-threshold", Duration.class);
         boolean notice = environment.getProperty("mybatis.sql.slow-notice", Boolean.class, false);
-        return new SlowSqlInterceptor(threshold, notice ? notifier.getIfAvailable() : null);
+        return new SlowSqlInterceptor(threshold, notice ? notifier::getIfAvailable : () -> null);
     }
 
     @Bean(destroyMethod = "close")

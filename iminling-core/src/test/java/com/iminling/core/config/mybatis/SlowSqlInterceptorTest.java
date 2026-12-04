@@ -48,7 +48,7 @@ class SlowSqlInterceptorTest {
                         List.of((user, content) -> sent.add(content)),
                         Throwable::toString,
                         Duration.ZERO);
-        try (var session = factory(new SlowSqlInterceptor(threshold, notifier)).openSession()) {
+        try (var session = factory(new SlowSqlInterceptor(threshold, () -> notifier)).openSession()) {
             assertEquals(1, session.getMapper(PingMapper.class).ping());
         }
         return sent;

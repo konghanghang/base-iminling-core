@@ -17,7 +17,7 @@ public class BatchSqlInjector extends DefaultSqlInjector {
             Configuration configuration, Class<?> mapperClass, TableInfo tableInfo) {
         List<AbstractMethod> methods = super.getMethodList(configuration, mapperClass, tableInfo);
         if (!BatchMapper.class.isAssignableFrom(mapperClass)) return methods;
-        methods.add(new InsertBatchSomeColumn("insertBatch", field -> true));
+        methods.add(new InsertBatchSomeColumn("insertBatch", field -> !field.isLogicDelete()));
         methods.add(new UpsertBatch());
         methods.add(new AlwaysUpdateSomeColumnById());
         return methods;

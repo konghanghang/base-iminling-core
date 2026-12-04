@@ -1,21 +1,22 @@
 package com.iminling.core.config.mybatis;
 
 import com.baomidou.mybatisplus.annotation.FieldFill;
-import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.core.injector.AbstractMethod;
 import com.baomidou.mybatisplus.core.metadata.TableFieldInfo;
 import com.baomidou.mybatisplus.core.metadata.TableInfo;
 import com.baomidou.mybatisplus.core.toolkit.sql.SqlScriptUtils;
 
-import org.apache.ibatis.executor.keygen.Jdbc3KeyGenerator;
-import org.apache.ibatis.executor.keygen.KeyGenerator;
 import org.apache.ibatis.executor.keygen.NoKeyGenerator;
 import org.apache.ibatis.mapping.MappedStatement;
 
 import java.util.List;
 import java.util.stream.Collectors;
 
-/** MySQL 批量 INSERT ... ON DUPLICATE KEY UPDATE。 */
+/**
+ * MySQL 批量 INSERT ... ON DUPLICATE KEY UPDATE。
+ *
+ * <p>逻辑删除列不写入，使用数据库默认值；冲突时只更新无自动填充的普通字段，逻辑删除、版本和填充字段保持原值；不回填主键。
+ */
 public class UpsertBatch extends AbstractMethod {
     public UpsertBatch() {
         super("upsertBatch");
@@ -24,7 +25,8 @@ public class UpsertBatch extends AbstractMethod {
     @Override
     public MappedStatement injectMappedStatement(
             Class<?> mapperClass, Class<?> modelClass, TableInfo tableInfo) {
-        List<TableFieldInfo> fields = tableInfo.getFieldList();
+        List<TableFieldInfo> fields =
+                tableInfo.getFieldList().stream().filter(field -> !field.isLogicDelete()).toList();
         String columns =
                 tableInfo.getKeyInsertSqlColumn(true, null, false)
                         + filterTableFieldInfo(fields, null, TableFieldInfo::getInsertSqlColumn, EMPTY);
@@ -41,7 +43,7 @@ public class UpsertBatch extends AbstractMethod {
                         COMMA);
         String updates =
                 fields.stream()
-                        .filter(field -> field.getFieldFill() != FieldFill.INSERT)
+                        .filter(field -> !field.isVersion() && field.getFieldFill() == FieldFill.DEFAULT)
                         .map(field -> field.getColumn() + "=VALUES(" + field.getColumn() + ")")
                         .collect(Collectors.joining(COMMA));
         String sql =
@@ -56,22 +58,15 @@ public class UpsertBatch extends AbstractMethod {
                         + " ON DUPLICATE KEY UPDATE "
                         + (updates.isEmpty() ? keyNoop(tableInfo) : updates)
                         + "</script>";
-        KeyGenerator keyGenerator = NoKeyGenerator.INSTANCE;
-        String keyProperty = null;
-        String keyColumn = null;
-        if (tableInfo.havePK() && tableInfo.getIdType() == IdType.AUTO) {
-            keyGenerator = Jdbc3KeyGenerator.INSTANCE;
-            keyProperty = tableInfo.getKeyProperty();
-            keyColumn = tableInfo.getKeyColumn();
-        }
+        // 冲突行的影响行数为 2，驱动按 LAST_INSERT_ID 推算的自增主键会与实际行错位，因此不回填
         return addInsertMappedStatement(
                 mapperClass,
                 modelClass,
                 methodName,
                 languageDriver.createSqlSource(configuration, sql, modelClass),
-                keyGenerator,
-                keyProperty,
-                keyColumn);
+                NoKeyGenerator.INSTANCE,
+                null,
+                null);
     }
 
     // 只有主键列时用主键自赋值，保证语句合法

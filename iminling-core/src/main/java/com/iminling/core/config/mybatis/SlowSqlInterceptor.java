@@ -11,6 +11,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 import java.time.Duration;
+import java.util.function.Supplier;
 
 /** 执行耗时超过阈值的 SQL 输出 WARN 日志，可选发送通知；不记录参数。 */
 @Intercepts({
@@ -37,12 +38,12 @@ import java.time.Duration;
 public class SlowSqlInterceptor implements Interceptor {
     private static final Logger LOG = LoggerFactory.getLogger(SlowSqlInterceptor.class);
     private final long thresholdNanos;
-    private final ErrorNotifier notifier;
+    private final Supplier<ErrorNotifier> notifier;
 
     /**
-     * @param notifier 为 null 时只记录日志
+     * @param notifier 首次出现慢 SQL 时才获取，返回 null 时只记录日志
      */
-    public SlowSqlInterceptor(Duration threshold, ErrorNotifier notifier) {
+    public SlowSqlInterceptor(Duration threshold, Supplier<ErrorNotifier> notifier) {
         this.thresholdNanos = threshold.toNanos();
         this.notifier = notifier;
     }
@@ -66,9 +67,10 @@ public class SlowSqlInterceptor implements Interceptor {
                         : statement.getBoundSql(invocation.getArgs()[1]);
         String text = sql.getSql().replaceAll("\\s+", " ");
         LOG.warn("慢SQL, 方法:{}, 耗时:{}毫秒, SQL:{}", statement.getId(), millis, text);
-        if (notifier == null) return;
+        ErrorNotifier current = notifier.get();
+        if (current == null) return;
         try {
-            notifier.notifyMessage(
+            current.notifyMessage(
                     "slow-sql:" + statement.getId(),
                     "慢SQL " + statement.getId() + " 耗时 " + millis + " 毫秒\n" + text);
         } catch (RuntimeException error) {
