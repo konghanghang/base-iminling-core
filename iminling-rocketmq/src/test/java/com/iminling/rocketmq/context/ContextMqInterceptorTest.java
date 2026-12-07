@@ -4,11 +4,14 @@ import static org.assertj.core.api.Assertions.*;
 
 import com.iminling.web.context.ContextHolder;
 import com.iminling.web.context.HeaderContextPropagator;
+import com.iminling.web.trace.TraceIds;
+import com.iminling.web.trace.TracePropagator;
 
 import org.apache.rocketmq.common.message.Message;
 import org.apache.rocketmq.common.message.MessageExt;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
+import org.slf4j.MDC;
 
 import java.util.List;
 import java.util.Map;
@@ -39,6 +42,22 @@ class ContextMqInterceptorTest {
         assertThat(ContextHolder.get("X-Route-Tag")).isEqualTo("gray");
         interceptor.afterConsume(received, null);
         assertThat(ContextHolder.getAll()).isEmpty();
+    }
+
+    @Test
+    void consumingStartsNewTraceWhenMessageHasNone() {
+        var traced = new ContextMqInterceptor(List.of(new TracePropagator()));
+        var received = new MessageExt();
+        traced.beforeConsume(received);
+        String id = MDC.get(TraceIds.MDC_KEY);
+        assertThat(id).matches("[0-9a-f]{32}");
+        traced.afterConsume(received, null);
+        assertThat(MDC.get(TraceIds.MDC_KEY)).isNull();
+
+        ContextHolder.put(TraceIds.HEADER, "t-9");
+        var sent = new Message("order", "created", new byte[0]);
+        traced.beforeSend(sent);
+        assertThat(sent.getUserProperty(TraceIds.HEADER)).isEqualTo("t-9");
     }
 
     @Test

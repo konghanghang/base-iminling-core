@@ -301,13 +301,11 @@ Feign 调用按请求标签选择服务实例，可用于灰度发布，或联�
 
 ```yaml
 app:
-  context:
-    enabled: true      # 必须开启，否则启动失败
   tag-routing:
     enabled: true
 ```
 
-标签请求头会自动透传，不需要加入 `app.context.headers`。
+标签请求头会自动透传，不需要加入 `app.context.headers`。标签路由依赖上下文传播，traceId 默认开启时已自动启用；关闭了 traceId 的服务需要设置 `app.context.enabled=true`，否则启动失败。
 
 **第 2 步：给灰度实例设置标签。** 标签写在注册中心的实例 metadata 中，正式实例不设置。以 Nacos 和 Eureka 为例，任选其一：
 
@@ -501,7 +499,7 @@ public class OrderListener {
 
 引入 `iminling-web` 时，发送消息会把 `ContextHolder` 中的上下文写入消息属性，消费时恢复，处理完清理。传递哪些键与 HTTP 一致：开启[上下文传播](usage.md#跨服务上下文传播)后的 `app.context.headers`，以及开启[标签路由](#标签路由)后的路由标签。因此带 gray 标签的请求发出的消息，消费后继续调用其他服务时仍会走 gray 链路。
 
-上下文传播只在 Servlet Web 应用中自动开启；只消费消息、不提供 HTTP 接口的服务需要自行注册 `ContextPropagator` Bean。含控制字符的值不会写入消息。
+只消费消息、不提供 HTTP 接口的服务同样会传递上下文。消息没有带 traceId 时，消费时生成新的。含控制字符的值不会写入消息。
 
 ### 扩展
 

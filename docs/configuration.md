@@ -30,11 +30,12 @@
 | `app.log.http.mask-headers` | 列表，`Authorization` | 出站日志中以 `******` 替换值的头；配置后替换默认值 |
 | `app.web.interceptor.exclude-paths` | Ant 路径列表，与日志默认值相同 | 不经过本库参数预读及业务登录/权限过滤器的路径 |
 | `app.web.interceptor.exclude-suffixes` | 后缀列表，与日志默认值相同 | 同上，按后缀判断 |
-| `app.context.enabled` | 布尔，`false` | 启用跨服务上下文传播，见[功能与用法](usage.md#跨服务上下文传播) |
+| `app.trace.enabled` | 布尔，`true` | 生成并传递 traceId，写入日志、出站请求和响应头，见 [traceId](usage.md#traceid) |
+| `app.context.enabled` | 布尔，`false` | 启用跨服务上下文传播；traceId 开启时已自动启用，见[功能与用法](usage.md#跨服务上下文传播) |
 | `app.context.headers` | 列表，空 | 透传的请求头白名单 |
 | `app.context.mdc` | 布尔，`false` | 将上下文写入 MDC |
 | `app.context.async` | 布尔，`false` | 注册传递上下文的 TaskDecorator；已有业务 TaskDecorator 时退让 |
-| `app.tag-routing.enabled` | 布尔，`false` | 启用 Feign 标签路由，需要同时开启 `app.context.enabled`，否则启动失败；见[标签路由](integrations.md#标签路由) |
+| `app.tag-routing.enabled` | 布尔，`false` | 启用 Feign 标签路由，依赖上下文传播：traceId 与 `app.context.enabled` 都关闭时启动失败；见[标签路由](integrations.md#标签路由) |
 | `app.tag-routing.header` | 字符串，`X-Route-Tag` | 携带标签的请求头，链路上各服务需要一致 |
 | `app.tag-routing.metadata-key` | 字符串，`tag` | 实例 metadata 中的标签键 |
 | `app.internal-call.enabled` | 布尔，`true` | 默认 RestTemplate 与 Feign Client 的出站请求携带内部调用标记；访问外部系统的请求也会携带 |
@@ -114,11 +115,12 @@ error.notice.user=ops-user-1,ops-user-2
 | --- | --- | --- |
 | `WebBeanAutoConfiguration` | Servlet Web 应用 | 校验切面、请求日志过滤器、异常与返回处理、JsonMapper、请求读取器、参数处理器、业务拦截器和 RestTemplate；主要 Bean 使用 `@ConditionalOnMissingBean` |
 | `CustomizeMvcAutoConfiguration` | Servlet Web 应用 | 注册业务拦截器、消息转换、静态资源、内容协商和 `corsFilter`；这一组没有单独的布尔总开关 |
-| `ContextAutoConfiguration` | Servlet Web 应用，且 `app.context.enabled=true` | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
+| `ContextAutoConfiguration` | `app.context.enabled=true` 或 traceId 开启（默认） | `ContextFilter`、`ContextPropagationInterceptor`、默认请求头透传实现，以及可选 TaskDecorator；Filter、Interceptor 支持业务 Bean 覆盖 |
 | `InternalCallAutoConfiguration` | `app.internal-call.enabled` 未关闭 | 默认 RestTemplate 与 Feign Client 使用的 `InternalCallInterceptor`，支持业务 Bean 覆盖 |
 | `AuditAutoConfiguration` | 始终注册 | `@Audit` 切面和默认的 `LogAuditRecorder`；存在业务 `AuditRecorder` Bean 时默认实现退让 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
+| `TraceAutoConfiguration` | `app.trace.enabled` 未关闭 | 生成与传递 traceId 的 `TracePropagator`；另有环境后处理器设置默认日志格式中的 traceId |
 | `AsyncEventAutoConfiguration` | 始终注册 | `@AsyncEventListener` 的监听器工厂与线程池；存在 Micrometer 时上报线程池指标 |
 | `TagRoutingAutoConfiguration` | Feign / LoadBalancer 类存在，且 `app.tag-routing.enabled=true` | 标签透传、Feign 请求拦截器，以及各服务实例列表的标签筛选 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |

@@ -72,8 +72,9 @@ class ConsumerSmokeTest {
         assertEquals(200, body.path("code").asInt());
         assertEquals("consumer", body.path("data").path("name").asString());
         assertEquals("9007199254740993", body.path("data").path("id").asString());
+        // traceId 默认开启，响应带回 32 位十六进制的 X-Trace-Id
         assertTrue(
-                context.getBeansOfType(com.iminling.web.context.ContextFilter.class).isEmpty(),
-                "上下文传播默认关闭");
+                response.headers().firstValue("X-Trace-Id").orElse("").matches("[0-9a-f]{32}"),
+                "默认返回 traceId");
     }
 }

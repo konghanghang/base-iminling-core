@@ -28,9 +28,11 @@ public class TagRoutingAutoConfiguration {
     @Bean
     public HeaderContextPropagator tagContextPropagator(
             TagRoutingProperties properties,
-            @Value("${app.context.enabled:false}") boolean contextEnabled) {
-        if (!contextEnabled)
-            throw new IllegalStateException("标签路由依赖上下文传播，请设置 app.context.enabled=true");
+            @Value("${app.context.enabled:false}") boolean contextEnabled,
+            @Value("${app.trace.enabled:true}") boolean traceEnabled) {
+        if (!contextEnabled && !traceEnabled)
+            throw new IllegalStateException(
+                    "标签路由依赖上下文传播，请设置 app.context.enabled=true 或保持 app.trace.enabled 开启");
         return new HeaderContextPropagator(List.of(properties.getHeader()));
     }
 

@@ -137,6 +137,8 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 - web 模块默认 CORS、内容协商和消息转换设置与业务原有 MVC 配置是否一致，见[配置参考](configuration.md#默认-web-行为)。
 - MyBatis 真实查询、分页、填充和现有 customizer；Feign 服务发现、返回解包、超时和业务失败码处理。
 
+traceId 默认开启：日志格式中多出 `[traceId]`（未自定义 `logging.pattern.correlation` 时）；默认 RestTemplate、Feign Client 的所有出站请求（包括调用第三方）带上 `X-Trace-Id`，每个响应也带上该头；上下文传播的过滤器和出站拦截器因此默认启用，非 Web 应用也会注册。不需要时设置 `app.trace.enabled=false`。
+
 日志默认值有变化：入站请求日志（`app.log.request.*`）的正文保留长度由 500 改为 2000 个字符，并默认对 `Authorization` 打码；出站请求日志（默认 RestTemplate 与 Feign Client）的请求体、响应体由完整输出改为保留 2000 个字符，并默认对 `Authorization` 打码，需要完整记录的调用用 `HttpLog.full` 包住。日志采集或检索依赖原有内容的，请先调整配置。
 
 `filters.log` 常量已删除，请求日志改用 `app.log.request.*` 配置；`LogUtils` 已删除，`CustomizeGlobalFilter` 构造时需要传入 `RequestLogPolicy`；`RequestLog.wrap` / `ResponseLog.wrap` 增加 `RequestLogPolicy` 参数；`GlobalInterceptor` 的第三个构造参数由 `ConfigurableEnvironment` 改为排除路径 `PathMatcher`。`application.rest.timeout.enable` 与固定的 GET `/index` 超时规则已删除，`UrlProperties` 由 `app.http.timeout.rules` 取代；`EnhanceRestTemplate` 构造参数改为 OkHttpClient 与 `HttpTimeoutMatcher`，`CustomizeFeignClient` 增加 `HttpTimeoutMatcher` 参数；`GlobalSpringErrorHandler` 改为接收 `ErrorNotifier`；`GlobalExceptionHandler` 构造时需要 `ErrorNotifier`、`ErrorProperties` 和堆栈渲染函数。

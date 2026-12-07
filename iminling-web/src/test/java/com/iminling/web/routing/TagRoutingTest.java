@@ -140,7 +140,7 @@ class TagRoutingTest {
     void requiresContextPropagation() {
         new ApplicationContextRunner()
                 .withConfiguration(AutoConfigurations.of(TagRoutingAutoConfiguration.class))
-                .withPropertyValues("app.tag-routing.enabled=true")
+                .withPropertyValues("app.tag-routing.enabled=true", "app.trace.enabled=false")
                 .run(
                         context ->
                                 assertThat(context)

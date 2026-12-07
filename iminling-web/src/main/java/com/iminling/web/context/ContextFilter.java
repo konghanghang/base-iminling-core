@@ -1,5 +1,7 @@
 package com.iminling.web.context;
 
+import com.iminling.web.trace.TraceIds;
+
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -56,6 +58,9 @@ public class ContextFilter extends OncePerRequestFilter implements Ordered {
         Map<String, String> values = new LinkedHashMap<>();
         propagators.forEach(propagator -> propagator.extract(request::getHeader, values));
         ContextHolder.setAll(values);
+        // 返回 traceId，便于调用方据此查询日志
+        String traceId = values.get(TraceIds.HEADER);
+        if (traceId != null) response.setHeader(TraceIds.HEADER, traceId);
         Map<String, String> previous = mdc ? putMdc(values) : Map.of();
         try {
             chain.doFilter(request, response);

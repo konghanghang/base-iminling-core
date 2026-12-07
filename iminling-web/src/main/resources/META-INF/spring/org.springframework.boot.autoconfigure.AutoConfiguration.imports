@@ -1,6 +1,7 @@
 com.iminling.web.config.WebBeanAutoConfiguration
 com.iminling.web.config.CustomizeMvcAutoConfiguration
 com.iminling.web.context.ContextAutoConfiguration
+com.iminling.web.trace.TraceAutoConfiguration
 com.iminling.web.internal.InternalCallAutoConfiguration
 com.iminling.web.audit.AuditAutoConfiguration
 com.iminling.web.event.AsyncEventAutoConfiguration

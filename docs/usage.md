@@ -244,9 +244,24 @@ app:
 - 扩展：实现 `ContextPropagator` 并注册为 Bean，可自定义请求头与上下文的转换，例如编码或改名。
 - 出站透传不区分目标主机，调用第三方接口时同样会带上这些请求头；不希望外发的信息不要放进 `headers`，或为外部调用使用不带该拦截器的客户端。
 - 含控制字符或非 ASCII 字符的值不会写入出站请求头。
-- MDC 只在请求线程中设置，请求结束后恢复为进入前的值；TaskDecorator 只传递 `ContextHolder`，不传递 MDC。
+- `mdc` 写入的各个请求头只在请求线程中设置，请求结束后恢复为进入前的值；TaskDecorator 只传递 `ContextHolder`。traceId 例外，见下文。
 
 入站请求头不做校验，必须由网关剥离外部请求中伪造的同名头。`ContextHolder` 与 `ThreadContext` 相互独立，`ThreadContext` 的行为不变。
+
+traceId 默认开启时，上下文传播的过滤器和出站拦截器已自动启用，`app.context.enabled` 只需在关闭 traceId 后仍要透传其他请求头时设置。
+
+### traceId
+
+默认开启，用于在日志里串起一次请求经过的所有服务和线程。不上报到链路追踪系统。
+
+- **生成**：入站请求优先使用 `X-Trace-Id` 请求头；没有或格式不合法时，取 W3C `traceparent` 中的 trace-id；都没有就生成 32 位十六进制的新值。合法值只能包含字母、数字、`.`、`_`、`-`，最长 64 个字符，避免外部传入的值污染日志。
+- **传递**：默认 RestTemplate、Feign Client 的出站请求带上 `X-Trace-Id`；[RocketMQ](integrations.md#rocketmq) 随消息属性传递；[异步事件](#异步事件)、`ContextSnapshot` 包装的任务和开启 `app.context.async` 后的 `@Async` 任务都会继承。
+- **日志**：traceId 写入 MDC 的 `traceId`，所有恢复上下文的地方都会同步写入，执行结束后清理。没有配置 `logging.pattern.correlation` 时，本库将其设为 `[%X{traceId:-}] `，Spring Boot 默认日志格式会输出它；自己写了 `logback.xml` 的项目，在格式中加入 `%X{traceId}`。
+- **响应**：每个响应带上 `X-Trace-Id`，调用方或客户反馈问题时提供这个值即可查询日志。
+- **没有上游的入口**：没带 traceId 的消息在消费时生成新的；使用本库提供的定时任务调度器时，每次执行定时任务生成新的。业务自己定义了 `TaskScheduler` 时，可用 `scheduler.setTaskDecorator(TraceIds::withNewTrace)` 接入。
+- **关闭**：`app.trace.enabled=false`。
+
+出站请求不区分目标，调用第三方接口时也会带上 `X-Trace-Id`。
 
 ## 审计日志
 

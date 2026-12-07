@@ -138,8 +138,8 @@ class ContextPropagationTest {
     }
 
     @Test
-    void disabledByDefault() {
-        runner.run(
+    void disabledWhenContextAndTraceAreOff() {
+        runner.withPropertyValues("app.trace.enabled=false").run(
                 context -> {
                     assertTrue(context.getBeansOfType(ContextFilter.class).isEmpty());
                     assertTrue(

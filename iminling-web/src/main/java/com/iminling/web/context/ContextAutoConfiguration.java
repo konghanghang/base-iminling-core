@@ -5,16 +5,28 @@ import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.*;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Conditional;
 import org.springframework.core.task.TaskDecorator;
 
 import java.util.List;
 
-/** 跨服务上下文传播，需显式开启 app.context.enabled。 */
+/** 跨服务上下文传播，开启 app.context.enabled 或 traceId（默认开启）时生效。 */
 @AutoConfiguration
-@ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
-@ConditionalOnProperty(prefix = "app.context", name = "enabled", havingValue = "true")
+@Conditional(ContextAutoConfiguration.Enabled.class)
 @EnableConfigurationProperties(ContextProperties.class)
 public class ContextAutoConfiguration {
+    static class Enabled extends AnyNestedCondition {
+        Enabled() {
+            super(ConfigurationPhase.REGISTER_BEAN);
+        }
+
+        @ConditionalOnProperty(prefix = "app.context", name = "enabled", havingValue = "true")
+        static class Context {}
+
+        @ConditionalOnProperty(prefix = "app.trace", name = "enabled", havingValue = "true", matchIfMissing = true)
+        static class Trace {}
+    }
+
     @Bean
     public HeaderContextPropagator headerContextPropagator(ContextProperties properties) {
         return new HeaderContextPropagator(properties.getHeaders());
@@ -22,6 +34,7 @@ public class ContextAutoConfiguration {
 
     @Bean
     @ConditionalOnMissingBean
+    @ConditionalOnWebApplication(type = ConditionalOnWebApplication.Type.SERVLET)
     public ContextFilter contextFilter(
             ObjectProvider<ContextPropagator> propagators, ContextProperties properties) {
         return new ContextFilter(propagators.orderedStream().toList(), properties.isMdc());
