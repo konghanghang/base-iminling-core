@@ -14,10 +14,13 @@ import org.springframework.boot.autoconfigure.AutoConfigurations;
 import org.springframework.boot.autoconfigure.aop.AopAutoConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.annotation.EnableTransactionManagement;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -55,6 +58,7 @@ class AuditTest {
     @AfterEach
     void clear() {
         ThreadContext.clear();
+        RequestContextHolder.resetRequestAttributes();
     }
 
     @Test
@@ -63,6 +67,9 @@ class AuditTest {
         client.setRequestIp("10.0.0.1");
         ThreadContext.setClientInfo(client);
         ThreadContext.setAccount("u1");
+        var request = new MockHttpServletRequest("POST", "/users");
+        request.setQueryString("phone=13800000000");
+        RequestContextHolder.setRequestAttributes(new ServletRequestAttributes(request));
         runner.withBean(AuditRecorder.class, () -> records::add)
                 .withBean(
                         AuditOperatorProvider.class,
@@ -74,6 +81,8 @@ class AuditTest {
                             assertEquals("42", record.target());
                             assertEquals(new AuditOperator("u1", "张三"), record.operator());
                             assertEquals("10.0.0.1", record.ip());
+                            assertEquals("/users", record.uri());
+                            assertEquals("POST", record.httpMethod());
                             assertTrue(record.success());
                             assertEquals("李四", record.details().get("user.name()"));
                             assertEquals("{\"level\":2}", record.details().get("after"));
@@ -103,6 +112,7 @@ class AuditTest {
                             assertEquals("不能删除自己", records.get(0).error());
                             assertEquals(
                                     IllegalStateException.class.getName(), records.get(1).error());
+                            assertNull(records.get(0).uri());
                         });
     }
 

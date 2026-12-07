@@ -5,6 +5,8 @@ import com.iminling.web.exception.BizException;
 import com.iminling.web.log.ClientInfo;
 import com.iminling.web.util.ThreadContext;
 
+import jakarta.servlet.http.HttpServletRequest;
+
 import org.aopalliance.intercept.MethodInterceptor;
 import org.aopalliance.intercept.MethodInvocation;
 import org.slf4j.Logger;
@@ -18,6 +20,8 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
 import org.springframework.expression.EvaluationContext;
 import org.springframework.expression.Expression;
 import org.springframework.expression.spel.standard.SpelExpressionParser;
+import org.springframework.web.context.request.RequestContextHolder;
+import org.springframework.web.context.request.ServletRequestAttributes;
 
 import java.lang.reflect.Method;
 import java.time.LocalDateTime;
@@ -89,6 +93,10 @@ public class AuditInterceptor implements MethodInterceptor {
                     field.startsWith("#") ? field.substring(1) : field,
                     evaluate(field, context, success));
         ClientInfo client = ThreadContext.getClientInfo();
+        HttpServletRequest request =
+                RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes servlet
+                        ? servlet.getRequest()
+                        : null;
         AuditRecord record =
                 new AuditRecord(
                         audit.module(),
@@ -99,6 +107,8 @@ public class AuditInterceptor implements MethodInterceptor {
                         Collections.unmodifiableMap(details),
                         operator(),
                         client == null ? null : client.getRequestIp(),
+                        request == null ? null : request.getRequestURI(),
+                        request == null ? null : request.getMethod(),
                         success,
                         reason(error),
                         time,
