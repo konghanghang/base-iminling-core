@@ -36,6 +36,10 @@
 | `app.tag-routing.metadata-key` | 字符串，`tag` | 实例 metadata 中的标签键 |
 | `app.internal-call.enabled` | 布尔，`true` | 默认 RestTemplate 与 Feign Client 的出站请求携带内部调用标记；访问外部系统的请求也会携带 |
 | `app.internal-call.header` | 字符串，`X-Internal-Call` | 内部调用标记的请求头名称，调用方与服务端需要一致 |
+| `app.event.pools.<名称>.threads` | 整数，`4` | 异步事件线程池的线程数，固定不伸缩；未配置 `default` 时默认池使用默认值 |
+| `app.event.pools.<名称>.queue` | 整数，`1000` | 排队上限 |
+| `app.event.pools.<名称>.overflow` | `discard` / `caller-runs`，`discard` | 队列满时丢弃并记录，或由发布事件的线程执行 |
+| `app.event.shutdown-timeout` | Duration，`30s` | 应用关闭时等待已排队事件执行完的最长时间 |
 | `app.stack-trace.simplify.enabled` | 布尔，`false` | 错误通知使用精简堆栈 |
 | `app.stack-trace.simplify.include` | 前缀列表，空 | 始终保留的类名前缀 |
 | `app.stack-trace.simplify.exclude` | 前缀列表，常见框架前缀 | 丢弃的类名前缀，配置后替换默认值 |
@@ -112,6 +116,7 @@ error.notice.user=ops-user-1,ops-user-2
 | `AuditAutoConfiguration` | 始终注册 | `@Audit` 切面和默认的 `LogAuditRecorder`；存在业务 `AuditRecorder` Bean 时默认实现退让 |
 | `CustomizeMybatisConfig` | MyBatis-Plus 自动配置与分页插件类存在 | 分页拦截器、填充处理器、批量写 SQL 注入器、Map 包装配置，以及受配置项控制的 SQL 日志、慢 SQL 和 mapper 热加载 |
 | `CustomizeFeignAutoConfiguration` | Feign / LoadBalancer 类存在，且未关闭 `app.customize.feign` | 默认 Client、Decoder 和 Feign 接口的 MVC 排除；Client / Decoder 支持业务 Bean 覆盖 |
+| `AsyncEventAutoConfiguration` | 始终注册 | `@AsyncEventListener` 的监听器工厂与线程池；存在 Micrometer 时上报线程池指标 |
 | `TagRoutingAutoConfiguration` | Feign / LoadBalancer 类存在，且 `app.tag-routing.enabled=true` | 标签透传、Feign 请求拦截器，以及各服务实例列表的标签筛选 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |

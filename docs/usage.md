@@ -285,7 +285,40 @@ AuditOperatorProvider auditOperatorProvider() {
 - 返回 `CompletableFuture`、`DeferredResult` 等异步结果的方法，在方法返回时就记录，不反映异步任务的最终结果；`@Async` 方法取不到请求线程中的操作人和 IP。
 - IP 优先取自 `X-Forwarded-For` 等请求头，需要由网关覆盖外部传入的值，否则可以伪造。
 
-## 参数校验
+## 异步事件
+
+在指定线程池中异步处理 Spring 事件。发布仍用 `ApplicationEventPublisher`，同步监听直接用 Spring 原生的 `@EventListener`。
+
+```java
+@AsyncEventListener                    // 默认线程池
+public void onOrderPaid(OrderPaid event) { ... }
+
+@AsyncEventListener(pool = "notify")   // 独立线程池
+public void sendSms(OrderPaid event) { ... }
+```
+
+```yaml
+app:
+  event:
+    pools:
+      default: { threads: 4, queue: 1000 }                          # 不配置时使用这组默认值
+      notify:  { threads: 2, queue: 200, overflow: caller-runs }
+```
+
+- **隔离**：每个线程池的线程数固定、队列有界。会调用远程接口、执行慢 SQL 的监听器应放进独立的池，慢了只拖住自己，不影响默认池里的其他事件。引用未配置的池时启动失败。
+- **队列满时**：默认丢弃事件，记录错误日志并累计拒绝次数；配置 `overflow: caller-runs` 后改由发布事件的线程直接执行，不丢事件，但发布方会变慢，监听器很慢时可能拖垮请求线程。
+- **上下文**：执行前恢复发布方 `ContextHolder` 中的上下文，执行完清理。`ThreadContext` 中的用户、IP 等不会传递，需要时放进事件对象。
+- **失败**：监听器抛出的异常只记录错误日志，日志不包含事件内容，不影响发布方和其他监听器。
+- **条件**：`condition` 的 SpEL 在线程池中求值。
+- **关闭**：应用关闭时先停止接收新事件，在 `app.event.shutdown-timeout`（默认 30 秒）内等待已排队的事件执行完，超时后放弃剩余事件并记录数量。
+- **指标**：存在 Micrometer 时上报 `app.event.pool.active`、`app.event.pool.queued`、`app.event.pool.rejected`，按 `pool` 标签区分。
+
+使用限制：
+
+- **不等事务提交**：事件发布后立即提交执行。在事务中发布时，监听器可能在提交前执行，读不到刚写入的数据，事务回滚后也照样执行。依赖提交结果的事件，应在事务提交后再发布。
+- **内存中的事件会丢**：队列满、应用重启或进程崩溃时，未执行的事件会丢失。不能丢的事件应使用 [RocketMQ](integrations.md#rocketmq)。
+- **不要在循环里逐条发布**：批量处理时逐条发布会瞬间塞满队列，应合并成一个事件。
+
 
 将 `@Validate` 放在由 Spring 管理的 Controller 方法上，配合 `jakarta.validation` 注解使用。切面会先校验方法参数本身的约束，再对非 null 参数对象执行 Bean 校验。嵌套对象需要 Jakarta `@Valid` 才会级联。
 
