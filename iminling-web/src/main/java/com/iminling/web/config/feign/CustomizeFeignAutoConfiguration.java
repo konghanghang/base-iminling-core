@@ -7,6 +7,7 @@ import com.iminling.web.config.rest.HttpTimeoutMatcher;
 import com.iminling.web.config.rest.HttpTimeoutProperties;
 import com.iminling.web.context.ContextPropagationInterceptor;
 import com.iminling.web.internal.InternalCallInterceptor;
+import com.iminling.web.log.HttpLogProperties;
 
 import feign.Client;
 import feign.Feign;
@@ -37,7 +38,7 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
         name = "feign",
         havingValue = "true",
         matchIfMissing = true)
-@EnableConfigurationProperties(HttpTimeoutProperties.class)
+@EnableConfigurationProperties({HttpTimeoutProperties.class, HttpLogProperties.class})
 public class CustomizeFeignAutoConfiguration {
     @Bean
     @ConditionalOnMissingBean(Client.class)
@@ -48,8 +49,10 @@ public class CustomizeFeignAutoConfiguration {
             ObjectProvider<HttpTimeoutMatcher> timeoutMatchers,
             HttpTimeoutProperties timeoutProperties,
             ObjectProvider<ContextPropagationInterceptor> contextInterceptor,
-            ObjectProvider<InternalCallInterceptor> internalInterceptor) {
+            ObjectProvider<InternalCallInterceptor> internalInterceptor,
+            HttpLogProperties httpLog) {
         var builder = OkHttpUtils.okHttpClientBuilder().retryOnConnectionFailure(false);
+        httpLog.apply(builder);
         contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         internalInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         Client delegate =

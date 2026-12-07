@@ -23,8 +23,11 @@
 | `app.log.request.exclude-suffixes` | 后缀列表，见下文默认值 | 不输出日志的后缀，直接按 `endsWith` 判断 |
 | `app.log.request.methods` | 列表，`GET, POST, PUT, DELETE` | 输出日志的请求方法 |
 | `app.log.request.ignore-headers` | 列表，常见浏览器头 | 不输出的请求/响应头，不区分大小写 |
-| `app.log.request.mask-headers` | 列表，空 | 输出时以 `******` 替换值的请求/响应头，建议加入 `Authorization`；开启调试详情时自动包含调试令牌头 |
-| `app.log.request.max-body-length` | 整数，`500` | 响应日志中请求体、响应体各保留的字符数，不能小于 0 |
+| `app.log.request.mask-headers` | 列表，`Authorization` | 输出时以 `******` 替换值的请求/响应头；配置后替换默认值，仍需打码时要包含 `Authorization`；开启调试详情时自动包含调试令牌头 |
+| `app.log.request.max-body-length` | 整数，`2000` | 响应日志中请求体、响应体各保留的字符数，不能小于 0 |
+| `app.log.http.enabled` | 布尔，`true` | 默认 RestTemplate 与 Feign Client 是否输出出站请求日志 |
+| `app.log.http.max-body-length` | 整数，`2000` | 出站日志中请求体、响应体各保留的字符数；`HttpLog.full` 中的调用不截断 |
+| `app.log.http.mask-headers` | 列表，`Authorization` | 出站日志中以 `******` 替换值的头；配置后替换默认值 |
 | `app.web.interceptor.exclude-paths` | Ant 路径列表，与日志默认值相同 | 不经过本库参数预读及业务登录/权限过滤器的路径 |
 | `app.web.interceptor.exclude-suffixes` | 后缀列表，与日志默认值相同 | 同上，按后缀判断 |
 | `app.context.enabled` | 布尔，`false` | 启用跨服务上下文传播，见[功能与用法](usage.md#跨服务上下文传播) |

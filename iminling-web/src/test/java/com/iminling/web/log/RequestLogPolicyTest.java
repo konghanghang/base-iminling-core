@@ -8,15 +8,15 @@ import java.util.List;
 
 class RequestLogPolicyTest {
     @Test
-    void defaultsMatchPreviousRules() {
+    void defaults() {
         var policy = new RequestLogPolicy(new RequestLogProperties(), List.of());
         assertTrue(policy.shouldLog("post", "/api/items"));
         assertFalse(policy.shouldLog("PATCH", "/api/items"));
         assertFalse(policy.shouldLog("GET", "/actuator/health"));
         assertFalse(policy.shouldLog("GET", "/app.js"));
         assertTrue(policy.isIgnoredHeader("user-agent"));
-        assertEquals("Bearer x", policy.headerValue("Authorization", "Bearer x"));
-        assertEquals(500, policy.truncate("a".repeat(600)).length());
+        assertEquals("******", policy.headerValue("Authorization", "Bearer x"));
+        assertEquals(2000, policy.truncate("a".repeat(2600)).length());
     }
 
     @Test

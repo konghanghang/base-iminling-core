@@ -11,6 +11,7 @@ import com.iminling.web.config.value.GlobalReturnValueHandler;
 import com.iminling.web.context.ContextPropagationInterceptor;
 import com.iminling.web.internal.InternalCallInterceptor;
 import com.iminling.web.log.RequestLogPolicy;
+import com.iminling.web.log.HttpLogProperties;
 import com.iminling.web.log.RequestLogProperties;
 import com.iminling.web.notice.ErrorNotifier;
 import com.iminling.web.notice.NoticeProperties;
@@ -41,6 +42,7 @@ import java.util.Set;
 @Import(GlobalSpringErrorHandlerConfig.class)
 @EnableConfigurationProperties({
     RequestLogProperties.class,
+    HttpLogProperties.class,
     InterceptorProperties.class,
     HttpTimeoutProperties.class,
     StackTraceProperties.class,
@@ -145,8 +147,10 @@ public class WebBeanAutoConfiguration {
             JsonMapper mapper,
             HttpTimeoutMatcher timeoutMatcher,
             ObjectProvider<ContextPropagationInterceptor> contextInterceptor,
-            ObjectProvider<InternalCallInterceptor> internalInterceptor) {
+            ObjectProvider<InternalCallInterceptor> internalInterceptor,
+            HttpLogProperties httpLog) {
         var builder = OkHttpUtils.okHttpClientBuilder();
+        httpLog.apply(builder);
         contextInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         internalInterceptor.ifAvailable(interceptor -> builder.interceptors().add(0, interceptor));
         var template = new EnhanceRestTemplate(builder.build(), timeoutMatcher);

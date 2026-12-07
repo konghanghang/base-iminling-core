@@ -44,8 +44,8 @@ public class RequestLogProperties {
                     "Upgrade-Insecure-Requests",
                     "Sec-Fetch-Site",
                     "Sec-Fetch-User");
-    /** 输出时以掩码替换值的请求/响应头，不区分大小写。 */
-    private List<String> maskHeaders = List.of();
+    /** 输出时以掩码替换值的请求/响应头，不区分大小写；配置后替换默认值。 */
+    private List<String> maskHeaders = List.of("Authorization");
     /** 响应日志中请求体与响应体各自保留的最大字符数。 */
-    private int maxBodyLength = 500;
+    private int maxBodyLength = 2000;
 }

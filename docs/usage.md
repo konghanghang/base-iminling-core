@@ -356,7 +356,7 @@ public class ValidationController {
 
 ### Servlet 请求日志
 
-`CustomizeGlobalFilter` 默认输出 INFO 日志，包含 URI、方法、请求头、查询参数，以及请求后的状态、耗时、缓存的请求/响应正文和异常消息。`ResponseLog` 中两类正文各保留前 `app.log.request.max-body-length`（默认 500）个字符；请求正文缓存还受过滤器构造的容量限制，并非一定完整。
+`CustomizeGlobalFilter` 默认输出 INFO 日志，包含 URI、方法、请求头、查询参数，以及请求后的状态、耗时、缓存的请求/响应正文和异常消息。`ResponseLog` 中两类正文各保留前 `app.log.request.max-body-length`（默认 2000）个字符；请求正文缓存还受过滤器构造的容量限制，并非一定完整。
 
 默认仅 GET、POST、PUT、DELETE 且未被排除的路径启用这套正文缓存与日志，可通过 `app.log.request.methods` 调整。
 
@@ -364,13 +364,13 @@ public class ValidationController {
 
 日志排除只影响日志。GlobalInterceptor 使用独立的 `app.web.interceptor.exclude-paths` / `exclude-suffixes`，默认值与日志排除相同；列入其中的路径不会经过本库参数预读及登录/权限过滤器。
 
-`ignore-headers` 只决定不输出哪些头；需要脱敏的头配置到 `mask-headers`，例如：
+`ignore-headers` 只决定不输出哪些头；需要脱敏的头配置到 `mask-headers`，默认为 `Authorization`。配置后替换默认值，例如：
 
 ```yaml
 app:
   log:
     request:
-      mask-headers: [Authorization]
+      mask-headers: [Authorization, X-Token]
       max-body-length: 1000
 ```
 
@@ -378,9 +378,22 @@ app:
 
 ### OkHttp 日志
 
-`OkHttpUtils` 默认加入的拦截器使用 `OKHTTP_0` / `OKHTTP_1` 记录请求、响应、超时耗时和错误。它会读取响应源到缓冲区，再复制缓冲区输出文本；正文没有 Servlet 日志的 500 字符截断，不能将其视作纯流式或大型下载专用的客户端。
+`OkHttpUtils` 默认加入的拦截器使用 `OKHTTP_0` / `OKHTTP_1` 记录出站请求、响应、耗时和错误，默认 RestTemplate 与 Feign Client 都使用它。
 
-可以通过业务自己构造 OkHttpClient、不加入该拦截器来选择其他日志方式；默认拦截器也支持 `setIgnoreHeaders()`，传入小写头名集合。
+- **截断**：请求体和响应体各保留前 2000 个字符，超出部分以 `...(truncated)` 标注。截断时只预读所需的响应字节，不影响调用方读取完整响应。
+- **打码**：`Authorization` 头以 `******` 输出。
+- **配置**：默认 RestTemplate 与 Feign Client 通过 `app.log.http.*` 调整长度、打码的头，或关闭这类日志；自建的 OkHttpClient 可调用拦截器的 `setMaxBodyLength()`、`setMaskHeaders()`、`setIgnoreHeaders()`。
+
+需要完整记录某次调用时（例如向客户发送回调，事后要提供原始请求和响应），用 `HttpLog.full` 包住这次调用：
+
+```java
+ResponseEntity<String> response =
+        HttpLog.full(() -> restTemplate.postForEntity(callbackUrl, body, String.class));
+```
+
+只有包在里面、在当前线程发起的同步调用完整记录，其他调用不受影响。OkHttp 的异步调用（`enqueue`）在其他线程执行，不受这个作用域控制。
+
+日志只用于排查，会随日志滚动删除。需要长期留证的回调记录，应由业务另行存储。请求地址中的查询参数不做脱敏，令牌等凭据不要放在地址里。
 
 ## 常用工具
 

@@ -59,7 +59,7 @@
 
 | 项目 | 内容 |
 | --- | --- |
-| 配置 | `app.log.request.enabled=true`、`exclude-paths` 与 `exclude-suffixes`（默认为当前列表）、`methods`（默认 GET/POST/PUT/DELETE）、`ignore-headers`（默认为当前列表）、`mask-headers=[]`（文档推荐加入 Authorization）、`max-body-length=500` |
+| 配置 | `app.log.request.enabled=true`、`exclude-paths` 与 `exclude-suffixes`（默认为当前列表）、`methods`（默认 GET/POST/PUT/DELETE）、`ignore-headers`（默认为当前列表）、`mask-headers=[Authorization]`、`max-body-length=2000`；出站请求日志另由 `app.log.http.*` 控制，默认同样截断 2000 字符并对 Authorization 打码，`HttpLog.full` 中的调用完整记录 |
 | 解耦 | `GlobalInterceptor` 改用独立的 `app.web.interceptor.exclude-paths` / `exclude-suffixes`，默认值与当前列表一致；之后调整日志排除不再影响参数预读和登录/权限过滤器 |
 | 清理 | 删除未实现的 `filters.log` 常量及文档中的相关说明 |
 
