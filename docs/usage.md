@@ -476,7 +476,7 @@ public class NoticeService implements SendNoticeService {
 }
 ```
 
-接收人配置形式见[配置参考](configuration.md#基础配置示例)。`TelegramRobotApi.sendMessage(token, chatId, content)` 是可手动调用的 HTTP 工具，没有自动作为 SendNoticeService 注册；凭据由业务提供，当前方法也没有将 Telegram 响应内容映射成业务成功/失败结果。
+接收人配置形式见[配置参考](configuration.md#基础配置示例)。本库不内置具体通知渠道；接入 Telegram、钉钉、邮件等时，由业务实现 SendNoticeService。实现时注意不要把机器人令牌等凭据写进请求地址后被 HTTP 日志打印，并检查接口返回结果，避免发送失败无人知晓。
 
 ### Web 未处理异常
 

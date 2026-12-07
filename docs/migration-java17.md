@@ -122,6 +122,10 @@ JsonUtil.getInstant() 现在返回 JsonMapper；JsonUtil 的 TypeReference 重�
 
 本次删除作用于当前版本，没有改写 Git 历史或清除旧提交中的文件。
 
+### Telegram 发送工具
+
+本库已移除 `TelegramRobotApi`。它会把机器人令牌拼进请求地址并被 HTTP 日志打印，且不检查发送结果。需要 Telegram 通知时，在业务项目中实现 `SendNoticeService`，使用不记录请求地址的 HTTP 客户端，并检查返回结果。
+
 ## 5. 检查接入行为
 
 按实际使用的能力验证：

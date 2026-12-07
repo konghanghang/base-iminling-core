@@ -37,7 +37,7 @@ Java 公共工具和 Spring Boot 自动配置库，提供 JSON/XML、HTTP、缓�
 ./mvnw install
 ```
 
-Windows 使用 `mvnw.cmd`。首次运行需要下载 Maven 和依赖，普通构建不需要签名或发布凭据。数据库测试使用 H2；Telegram 真实发送测试默认禁用。
+Windows 使用 `mvnw.cmd`。首次运行需要下载 Maven 和依赖，普通构建不需要签名或发布凭据。数据库测试使用 H2。
 
 ### 2. 添加依赖
 
