@@ -2,7 +2,7 @@
 
 [返回 README](../README.md) · [功能与用法](usage.md) · [配置参考](configuration.md)
 
-`iminling-web` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional；Redis 能力在独立模块 `iminling-redis` 中，见 [Redis 与分布式锁](#redis-与分布式锁)。消费项目必须显式引入所需组件；不使用它们时，仅引入 `iminling-web` 即可启动基础 MVC 功能。
+`iminling-web` 将 MyBatis-Plus、Feign 和 LoadBalancer 标记为 optional；Redis 能力在独立模块 `iminling-redis` 中，见 [Redis 与分布式锁](#redis-与分布式锁)；RocketMQ 在独立模块 `iminling-rocketmq` 中，见 [RocketMQ](#rocketmq)。消费项目必须显式引入所需组件；不使用它们时，仅引入 `iminling-web` 即可启动基础 MVC 功能。
 
 本页的版本与当前基线对应：Spring Boot 4.0.9、Spring Cloud 2025.1.4、MyBatis-Plus 3.5.16。示例依赖片段需合并到消费项目的 POM，并保留 Java 17 和参数名编译配置。
 
@@ -334,7 +334,7 @@ curl -H 'X-Route-Tag: gray' http://localhost:8080/orders/1
 使用时注意：
 
 - **网关**：网关到第一个服务这一跳不归本库处理，需要网关自己按标签转发。网关还应删除外部请求中的标签头，避免外部用户进入灰度实例。
-- **消息和定时任务**：只影响 Feign 调用。灰度实例仍会消费消息、执行定时任务，需要时自行隔离。
+- **消息和定时任务**：只影响 Feign 调用的去向。灰度实例仍会消费正式消息、执行定时任务；使用 [RocketMQ](#rocketmq) 模块时标签会随消息传递，消费后发起的调用仍按标签选择实例。
 - **异步线程**：标签保存在当前线程，切换线程时按[跨服务上下文传播](usage.md#跨服务上下文传播)传递，否则按没有标签处理。
 - **固定 URL**：`@FeignClient` 配置了 `url` 时不选择实例，标签不起作用。
 - **其他负载均衡客户端**：`@LoadBalanced` 的 RestTemplate 等共用同一套实例列表，开启后也会按规则筛选，但不会自动带标签，因此只走正式实例。
@@ -410,6 +410,108 @@ public class PayService {
 - 方法结束后只释放当前线程持有的锁，释放失败（锁已过期或 Redis 不可用）只记录 WARN 日志，不改变方法结果；指定 `leaseTime` 且方法执行超过该时间时，锁可能已被自动释放并被其他实例获取。
 - 注解通过 Spring AOP 代理生效：同一个类内部的 this 调用、非 public 方法不会加锁。
 - 编程式调用使用 `LockTemplate.execute(key, waitTime, leaseTime, unit, supplier)`；实现 `LockClient` 并注册为 Bean 可替换底层实现。
+
+## RocketMQ
+
+`iminling-rocketmq` 基于 RocketMQ 官方客户端，提供方法级监听、发送工具、收发扩展点和上下文传递。不依赖 `rocketmq-spring-boot-starter`，可连接 4.x 和 5.x 的 Broker。
+
+### 依赖与配置
+
+```xml
+<dependency>
+    <groupId>com.iminling</groupId>
+    <artifactId>iminling-rocketmq</artifactId>
+    <version>3.0.0-SNAPSHOT</version>
+</dependency>
+```
+
+```yaml
+spring:
+  application:
+    name: order-service       # 默认的发送组和消费组前缀
+app:
+  rocketmq:
+    name-server: 127.0.0.1:9876
+    namespace: test           # 可选，多个环境共用一套集群时配置
+```
+
+配置 `name-server` 后启用；没有配置时模块不生效。全部配置项见[配置参考](configuration.md#本库读取的配置项)。
+
+客户端会传递引入 Netty、gRPC、OpenTelemetry 等依赖，Netty 版本由 Spring Boot 统一管理。
+
+### 发送消息
+
+```java
+@Service
+public class OrderService {
+    private final MqSender sender;
+
+    public OrderService(MqSender sender) {
+        this.sender = sender;
+    }
+
+    public void create(Order order) {
+        sender.send("order", "created", order);                                    // 同步发送
+        sender.send("order", "created", order, SendOptions.keys(order.no()));       // 带业务键，便于在控制台查询
+        sender.send("order", "paid", order, SendOptions.orderKey(order.id()));      // 顺序消息
+        sender.send("order", "timeout", order, SendOptions.NONE.withDelayLevel(4)); // 延时等级 4，默认为 30 秒
+        sender.sendAsync("order", "created", order);                                // 异步发送，返回 CompletableFuture
+    }
+}
+```
+
+- 消息体：String 和 byte[] 原样发送，其他对象转成 JSON。JSON 沿用本库约定，Long 写成字符串，其他语言的消费者需要注意。
+- 失败：同步发送失败抛出 `MqException`，异步发送失败时 future 以该异常结束。发送端按 `retry-times` 自动重试。
+- 返回状态不是 `SEND_OK` 时只写警告日志，不抛异常：这时消息已写入 Broker，只是刷盘或主从同步超时，仍可能被消费，调用方重试会产生重复消息。
+
+### 消费消息
+
+```java
+@Component
+public class OrderListener {
+    @MqListener(topic = "order", tag = "created")
+    public void onCreated(Order order) { ... }
+
+    @MqListener(topic = "order", tag = "paid", group = "order-service-paid", mode = ConsumeMode.ORDERLY)
+    public void onPaid(Order order, MessageExt message) { ... }  // 需要消息 ID、keys 时加 MessageExt 参数
+
+    @MqListener(topic = "config", mode = ConsumeMode.BROADCASTING)
+    public void onConfigChanged(String text) { ... }
+}
+```
+
+- **参数**：一个消息内容参数，外加可选的 `MessageExt`。内容类型为 String 或 byte[] 时直接取消息体，其他类型按 JSON 解析，支持 `List<Order>` 这类泛型。
+- **标签**：`tag` 默认为 `*`，表示该主题下其他方法没有声明的标签。
+- **消费组**：默认为“服务名-主题”，同一消费组的方法合用一个消费者。同组的方法必须使用相同的消费方式；同组内同一主题和标签只能有一个方法；同组各实例的监听方法必须一致，否则 RocketMQ 会出现订阅不一致。
+- **失败**：方法抛出异常即为失败。集群消费由 RocketMQ 稍后重试，超过 `max-reconsume-times` 后进入死信队列；顺序消费会暂停该队列后重试，期间该队列后面的消息都要等待；广播消费失败不重试。消息体无法解析成参数类型时同样按失败处理。
+- **启动校验**：参数不合法、同组消费方式不一致、重复监听、未配置服务名又没有指定 `group`，都会在启动时报错。
+- **日志**：消费失败只记录主题、标签、消息 ID 和重试次数，不记录消息内容。
+
+消费者在应用启动完成后才开始拉取消息，关闭时先于发送端停止。连不上 NameServer 时应用启动失败；单元测试等不连接 Broker 的场景，可设置 `app.rocketmq.consumer.enabled=false` 只关闭消费者，发送端仍会创建。延迟初始化的 Bean 中的监听方法不会被识别。
+
+### 名称与环境隔离
+
+主题和消费组按代码中写的名称使用，不拼接环境名，也不按消费方式加前缀。
+
+- 各环境使用独立集群时，不需要额外配置。
+- 多个环境共用一套集群时，每个环境配置不同的 `app.rocketmq.namespace`。客户端会把命名空间加在主题和消费组前，例如 `test%order`，代码和日志中仍使用原名。
+- 与其他系统约定好的主题，对方也要使用相同的命名空间，或双方都不使用。
+
+### 上下文传递
+
+引入 `iminling-web` 时，发送消息会把 `ContextHolder` 中的上下文写入消息属性，消费时恢复，处理完清理。传递哪些键与 HTTP 一致：开启[上下文传播](usage.md#跨服务上下文传播)后的 `app.context.headers`，以及开启[标签路由](#标签路由)后的路由标签。因此带 gray 标签的请求发出的消息，消费后继续调用其他服务时仍会走 gray 链路。
+
+上下文传播只在 Servlet Web 应用中自动开启；只消费消息、不提供 HTTP 接口的服务需要自行注册 `ContextPropagator` Bean。含控制字符的值不会写入消息。
+
+### 扩展
+
+实现 `MqInterceptor` 并注册为 Bean，可以在发送前写入消息属性，或在消费前后做统一处理，例如链路追踪、耗时统计。多个实现按 Bean 顺序执行，消费后处理按相反顺序执行。上下文拦截器最先执行，其他实现在消费前后都能读取上下文。
+
+### 暂不支持
+
+- 事务消息，后续单独提供。
+- 开启 ACL 的集群（AccessKey / SecretKey）。
+- 批量发送和批量消费；每次只处理一条消息。
 
 ## Groovy 脚本引擎
 

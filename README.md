@@ -22,6 +22,7 @@ Java 公共工具和 Spring Boot 自动配置库，提供 JSON/XML、HTTP、缓�
 | `iminling-common` | 日期、文件、JSON/XML、OkHttp、缓存、加解密和 ID 工具 | 否，按需调用工具类 |
 | `iminling-web` | MVC 参数与返回、异常、校验、请求日志、业务过滤器、跨服务上下文、错误通知；可选 MyBatis-Plus / Feign 集成 | 是，同时依赖 common |
 | `iminling-redis` | JSON 值的 RedisTemplate、key 前缀、基于 Redisson 的 `@DistributedLock` | 是，依赖 common 与 Spring Data Redis，可单独引入 |
+| `iminling-rocketmq` | RocketMQ 方法级监听、发送工具、收发扩展点，引入 `iminling-web` 时随消息传递上下文 | 是，依赖 common 与 RocketMQ 官方客户端，可单独引入 |
 | [`iminling-script`](iminling-script/README.md) | 可热更新的 Groovy 脚本扩展点，含沙箱、超时隔离与失败策略；需要将 Groovy 版本固定为 4.0.x | 是，依赖 common 与 `iminling-script-engine`，可单独引入 |
 | `iminling-script-engine` | 不依赖 Spring 的脚本引擎核心 | 否，通过 `ScriptRuntime.builder` 创建 |
 
@@ -128,7 +129,7 @@ curl -X POST http://localhost:8080/greetings \
 | --- | --- |
 | [功能与用法](docs/usage.md) | 参数与返回、异常、过滤器、校验、日志、审计日志、请求上下文、工具类和通知扩展 |
 | [配置参考](docs/configuration.md) | 配置项、默认值、生效条件、自动配置 Bean 和当前限制 |
-| [可选集成](docs/integrations.md) | MyBatis-Plus、分页、Feign 与标签路由等的完整接入方式 |
+| [可选集成](docs/integrations.md) | MyBatis-Plus、分页、Feign 与标签路由、Redis、RocketMQ 等的完整接入方式 |
 | [2.x → 3.x 迁移指南](docs/migration-java17.md) | JDK、框架、Java 调用、JSON API 和已移除能力的迁移步骤 |
 
 ## 验证与发布准备

@@ -36,6 +36,7 @@
         <module>iminling-common</module>
         <module>iminling-web</module>
         <module>iminling-redis</module>
+        <module>iminling-rocketmq</module>
         <module>iminling-script-engine</module>
         <module>iminling-script</module>
     </modules>
@@ -48,6 +49,7 @@
         <mybatis-plus.version>3.5.16</mybatis-plus.version>
         <okhttp.version>4.12.0</okhttp.version>
         <redisson.version>4.8.0</redisson.version>
+        <rocketmq.version>5.5.1</rocketmq.version>
         <!-- 覆盖 Spring Boot 管理的 Groovy 5，脚本引擎只支持 4.0.x -->
         <groovy.version>4.0.33</groovy.version>
         <archunit.version>1.5.1</archunit.version>

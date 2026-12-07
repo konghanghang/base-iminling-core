@@ -46,6 +46,14 @@
 | `app.error.debug.header` | 字符串，`X-Debug-Token` | 携带令牌的请求头 |
 | `app.error.debug.token` | 字符串，未配置 | 调试令牌，为空时调试详情不生效 |
 | `app.redis.key-prefix` | 字符串，未配置 | `iminling-redis` 中 RedisTemplate / StringRedisTemplate 的 key 前缀 |
+| `app.rocketmq.name-server` | 字符串，未配置 | `iminling-rocketmq` 的 NameServer 地址，多个用分号分隔；配置后模块才生效 |
+| `app.rocketmq.namespace` | 字符串，未配置 | 命名空间，多个环境共用一套集群时用于隔离主题和消费组 |
+| `app.rocketmq.producer.group` | 字符串，服务名 | 发送组；未配置服务名时必须设置，否则启动失败 |
+| `app.rocketmq.producer.send-timeout` | Duration，`3s` | 发送超时 |
+| `app.rocketmq.producer.retry-times` | 整数，`2` | 发送失败后的重试次数 |
+| `app.rocketmq.consumer.enabled` | 布尔，`true` | 是否启动 `@MqListener` 消费者；单元测试等不连接 Broker 的场景可关闭，发送不受影响 |
+| `app.rocketmq.consumer.threads` | 整数，`20` | 每个消费组的消费线程数 |
+| `app.rocketmq.consumer.max-reconsume-times` | 整数，`16` | 消费失败的最大重试次数，超过后进入死信队列；广播消费不重试 |
 | `app.script.location` | 字符串，未配置 | 脚本目录，支持 `classpath:` 前缀或本地路径，用于开发和测试；业务提供 `ArtifactSource` 或 `BindingSource` Bean 时不生效 |
 | `app.script.class-cache-size` | 整数，`500` | 脚本编译结果缓存数量 |
 | `app.script.binding-cache-size` | 整数，`10000` | 脚本绑定缓存数量，包含没有绑定的范围 |
@@ -93,7 +101,7 @@ error.notice.user=ops-user-1,ops-user-2
 
 ## 自动配置与 Bean 覆盖
 
-注册入口为 web 模块的 [AutoConfiguration.imports](../iminling-web/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 与 redis 模块的 [AutoConfiguration.imports](../iminling-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
+注册入口为 web 模块的 [AutoConfiguration.imports](../iminling-web/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 、redis 模块的 [AutoConfiguration.imports](../iminling-redis/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports) 与 rocketmq 模块的 [AutoConfiguration.imports](../iminling-rocketmq/src/main/resources/META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports)。
 
 | 自动配置 | 条件 | 注册内容与覆盖边界 |
 | --- | --- | --- |
@@ -107,6 +115,7 @@ error.notice.user=ops-user-1,ops-user-2
 | `TagRoutingAutoConfiguration` | Feign / LoadBalancer 类存在，且 `app.tag-routing.enabled=true` | 标签透传、Feign 请求拦截器，以及各服务实例列表的标签筛选 |
 | `RedisTemplateAutoConfiguration`（redis 模块） | Spring Data Redis 存在 | JSON 值的 `redisTemplate`，配置前缀时还有带前缀的 `StringRedisTemplate`；均可由业务 Bean 覆盖 |
 | `LockAutoConfiguration`（redis 模块） | Redisson 在类路径且存在 `RedissonClient` Bean | `LockClient`、`LockTemplate`、`LockFailureHandler` 与 `@DistributedLock` 切面；前三者可由业务 Bean 覆盖 |
+| `RocketMqAutoConfiguration`（rocketmq 模块） | 配置了 `app.rocketmq.name-server` | 发送端 `DefaultMQProducer`、`MqSender`、`@MqListener` 消费容器；引入 `iminling-web` 时还有传递上下文的 `ContextMqInterceptor`。发送端、`MqSender` 和上下文拦截器可由业务 Bean 覆盖 |
 | `ScriptSourceAutoConfiguration`（script 模块） | 配置了 `app.script.location`，且业务未提供存储 Bean | `FileScriptSource` |
 | `ScriptAutoConfiguration`（script 模块） | 存在 `ArtifactSource` 和 `BindingSource` Bean | `ScriptRuntime` 及 JSON、HTTP、加解密、密钥的默认实现，均可由业务 Bean 覆盖；可选的上下文传递、编译失败通知和指标 |
 | `ScriptApiAutoConfiguration`（script 模块） | Servlet Web 应用，引入 `iminling-web`，且 `app.script.api.enabled=true` | `ApiScriptFilter` |
