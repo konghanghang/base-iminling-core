@@ -4,11 +4,13 @@ import com.iminling.web.context.HeaderContextPropagator;
 
 import feign.Feign;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.cloud.client.serviceregistry.Registration;
 import org.springframework.cloud.loadbalancer.annotation.LoadBalancerClients;
 import org.springframework.cloud.loadbalancer.support.LoadBalancerClientFactory;
 import org.springframework.context.annotation.Bean;
@@ -32,8 +34,17 @@ public class TagRoutingAutoConfiguration {
         return new HeaderContextPropagator(List.of(properties.getHeader()));
     }
 
+    /** 本实例的标签取自注册信息，没有注册组件时视为正式实例。 */
     @Bean
-    public TagRequestInterceptor tagRequestInterceptor(TagRoutingProperties properties) {
-        return new TagRequestInterceptor(properties.getHeader());
+    public TagRequestInterceptor tagRequestInterceptor(
+            TagRoutingProperties properties, ObjectProvider<Registration> registration) {
+        return new TagRequestInterceptor(
+                properties.getHeader(),
+                () -> {
+                    Registration self = registration.getIfAvailable();
+                    return self == null || self.getMetadata() == null
+                            ? null
+                            : self.getMetadata().get(properties.getMetadataKey());
+                });
     }
 }
